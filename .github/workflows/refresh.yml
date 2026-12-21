@@ -1,0 +1,42 @@
+name: Refresh card market
+on:
+  schedule:
+    - cron: '17 0 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh.yml', 'scripts/**', 'config/**', 'dashboard.html', 'data/latest.json']
+permissions:
+  contents: write
+concurrency:
+  group: card-market-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node --test scripts/test.mjs
+      - name: Read statistics and rebuild dashboard
+        run: node scripts/refresh.mjs
+        env:
+          ECOS_KEY: ${{ secrets.ECOS_KEY }}
+      - run: node --test scripts/test.mjs
+      - name: Save verified results
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- data/latest.json README.md index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh card market dashboard"
+            git push origin HEAD:main
+          fi
+      - name: Flag complete outage
+        run: node -e "if (!Object.values(require('./data/latest.json').status).includes('확인')) process.exit(1)"
