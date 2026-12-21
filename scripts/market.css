@@ -1,0 +1,41 @@
+body{background:#f5f7f9;font-variant-numeric:tabular-nums}
+main{max-width:1290px;padding:24px 38px 40px}
+header{margin-bottom:18px}.brand b{font-weight:500}
+#tiles{border:0;gap:14px;overflow:visible;background:none;border-radius:0}
+#tiles button,#tiles button+button,.panel,.report{border-radius:13px;border:1px solid #dce5eb;background:#fff}
+#tiles button{padding:17px 21px 16px}#tiles button.active{background:#edf9f6;box-shadow:none;border:1px solid #7ebeb3}
+#tiles .value{font-size:30px;margin:5px 0}
+#tiles button:hover{border-color:#54a79b}
+.spark{position:absolute;right:18px;bottom:18px;color:#47998e;width:23%;max-width:100px}
+#analysis,.insights{display:grid;gap:14px;margin-top:14px;grid-template-columns:minmax(0,1fr) 322px;align-items:start}
+#analysis{scroll-margin-top:16px}.panel{margin:0;padding:21px 24px 0;min-width:0}
+.report{padding:19px 21px;min-width:0}
+#topics{display:flex;gap:18px;border-bottom:1px solid var(--line)}
+#topics button{flex:1;border:none;color:#526477;background:transparent;padding:2px 0 10px;border-radius:0}
+#topics button[aria-pressed=true]{color:var(--teal);box-shadow:inset 0 -2px var(--teal)}
+#scope{font-size:12px;color:var(--sub);margin:16px 0 7px}
+#metrics{height:286px;overflow:auto;position:relative;scrollbar-width:thin;scrollbar-color:#c1d1dc transparent}
+.pickMetric{width:100%;justify-content:space-between;white-space:normal;border:0;border-radius:7px;font-size:14px;text-align:left;min-height:67px;padding:10px 9px;gap:5px}
+.pickMetric[aria-pressed=true]{background:#eff8f6;color:#006a5e}
+.pickMetric span small{display:block;font-size:11px;margin-top:2px;font-weight:400}
+.pickMetric b{white-space:nowrap;font-size:15px}
+.pickMetric b small{font-weight:400}
+#metricTools{border-top:1px solid var(--line);padding-top:13px;display:flex;gap:6px}
+#metricTools button{flex:1;font-size:13px;padding:8px 5px}
+.insights{grid-template-columns:1fr 1fr}
+.insights h2{font-size:17px}.insights .bar small{font-size:13px}
+.mixBar{display:flex;width:100%;height:10px;border-radius:3px;overflow:hidden;margin:17px 0 10px;gap:2px}
+.mixRow,.bankRow{width:100%;display:grid;align-items:center;border:none;text-align:right;grid-template-columns:1.05fr 1fr .57fr;padding:6px 0;gap:6px;font-size:14px;font-weight:500}
+.mixRow span,.bankRow span:first-child{text-align:left}
+.mixRow em{font-style:normal;color:#475f75}
+.mixRow i{display:inline-block;border-radius:2px;width:9px;height:9px;margin-right:9px}
+.bankRow{grid-template-columns:.75fr 1.32fr .8fr .95fr;padding:8px 0}
+.bankRow.small{margin-top:10px;font-size:12px;border-bottom:1px solid var(--line)}
+.bankLink{padding:4px 0;color:var(--teal);border:0;font-size:13px;margin-top:3px}
+#origin{display:block;line-height:1.45;font-size:12px;color:var(--sub)}
+#readout{font-weight:600;color:#2a4859}
+@media(max-width:1110px){main{padding:20px}.spark{width:18%;bottom:14px}.panel{padding:18px 17px 0}#analysis{grid-template-columns:minmax(0,1fr) 295px}.report{padding:17px 15px}#tiles .value{font-size:26px}}
+@media(max-width:910px){#analysis{grid-template-columns:1fr}.spark{display:none}#metrics{height:auto;max-height:218px;display:grid;grid-template-columns:1fr 1fr;gap:4px}#tiles button{padding:14px 11px}.value span{font-size:13px}.insights{grid-template-columns:1fr}.pickMetric{min-height:59px}#scope{margin:10px 0}#metricTools{margin-top:10px}#tiles .value{font-size:24px}}
+@media(max-width:660px){main{padding:14px 12px}#tiles{grid-template-columns:1fr;gap:6px}#tiles button,#tiles button+button{padding:9px 11px;display:grid;grid-template-columns:1.1fr 1fr;align-items:center}#tiles .bar{display:block;grid-row:1/3}#tiles .bar small{display:block;margin-top:2px}#tiles .value{margin:0;text-align:right;font-size:21px}#tiles button>small{text-align:right;font-size:11px}.panel{padding:15px 12px 0}h2{font-size:17px}.bottom{gap:4px}.bottom button{font-size:12px;padding:7px}.bottom .row{gap:4px}#metrics{grid-template-columns:1fr;max-height:246px}.pickMetric{min-height:52px}.mixRow,.bankRow{font-size:13px}#status{gap:6px}.metric{font-size:13px}#plot{overflow:visible}.report{padding:15px}.brand h1{font-size:20px}.brand svg{width:25px;height:25px}header button{font-size:13px;padding:8px}#tiles button.active{border:1px solid #7ebeb3}}
+
+#legend{column-gap:9px}#legend>span+span{border-left:1px solid #dae2e7;padding-left:9px}#status>div{display:flex;flex-wrap:wrap}#status>div button{white-space:normal}
