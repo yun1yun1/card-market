@@ -1,0 +1,51 @@
+name: Check public sources
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/check.yml']
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check public statistics without credentials
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          const checks = [
+            ['ECOS tables', 'https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/','StatisticTableList'],
+            ['ECOS items','https://ecos.bok.or.kr/api/StatisticItemList/sample/json/kr/1/10/722Y001/','StatisticItemList'],
+            ['ECOS sample','https://ecos.bok.or.kr/api/StatisticSearch/sample/json/kr/1/5/722Y001/D/20240101/20240131/0101000/','StatisticSearch'],
+            ['CREfIA annual','https://www.crefia.or.kr/portal/infocenter/statistics/creditcardResultUpdateView.xx','annual'],
+            ['CREfIA dormant','https://gongsi.crefia.or.kr/portal/creditcard/creditcardDisclosureDetail10','dorm'],
+            ['KB disclosure','https://card.kbcard.com/SVC/DVIEW/HSHMCXCRSZZC0010','issuer'],
+            ['Hana disclosure','https://www.hanacard.co.kr/OKP00102500N.web?mID=OKP00102500N&schID=kcd','issuer']
+          ];
+          let ok=0;
+          for (const [title,url,field] of checks) {
+            try {
+              const res = await fetch(url,{signal:AbortSignal.timeout(16000)});
+              const body = await res.text();
+              let n=0;
+              if (res.ok && field.startsWith('Statistic')) {
+                try { n=JSON.parse(body)[field]?.row?.length || 0; } catch {}
+              } else if (res.ok) {
+                const rows=body.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)||[];
+                n=rows.filter(row=>{
+                  const txt=row.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+                  if(field==='annual')return /20\d\d년\s*12월/.test(txt)&&/\d,\d{3}/.test(txt);
+                  if(field==='dorm')return /국민|현대|롯데|삼성|하나|신한|비씨|우리/.test(txt)&&/\d+\.\d+/.test(txt);
+                  return /\d,\d{3}/.test(txt)&&/\d+\.\d+/.test(txt);
+                }).length;
+              }
+              console.log(title,'HTTP',res.status,'matching rows',n,'bytes',body.length,'CORS',res.headers.get('access-control-allow-origin')||'none');
+              if(!n)console.log('::warning::'+title+' returned no matching rows');
+              else ok++;
+            } catch(err) {
+              console.log('::warning::'+title+' '+(err.cause?.code||err.name));
+            }
+          }
+          if(!ok)process.exitCode=1;
+          JS
