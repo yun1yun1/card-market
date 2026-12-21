@@ -14,11 +14,12 @@ jobs:
         shell: bash
         run: |
           node --input-type=module <<'JS'
-          for (const code of ['601Y003','601Y004','601Y005','601Y006']) {
+          for(const code of ['100000','200000','300000','400000']) {
             try {
-              const res=await fetch('https://ecos.bok.or.kr/api/StatisticItemList/sample/json/kr/1/10/'+code+'/',{signal:AbortSignal.timeout(14000)});
-              const info=(await res.json()).StatisticItemList;
-              console.log('ITEM',code,info?.list_total_count,JSON.stringify(info?.row?.map(r=>[r.STAT_NAME,r.ITEM_CODE,r.ITEM_NAME,r.CYCLE,r.END_TIME,r.UNIT_NAME])));
+              const url='https://ecos.bok.or.kr/api/StatisticSearch/sample/json/kr/1/10/601Y003/M/202601/202610/'+code+'/';
+              const r=await (await fetch(url,{signal:AbortSignal.timeout(14000)})).json();
+              const rows=r.StatisticSearch?.row;
+              console.log('ITEM',code,rows?.length,JSON.stringify(rows?.at(-1)||r.RESULT));
             } catch { console.log('No metadata',code); }
           }
           const checks = [
