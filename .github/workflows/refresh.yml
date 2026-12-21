@@ -6,13 +6,17 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/refresh.yml', 'scripts/**', 'config/**', 'dashboard.html', 'data/latest.json']
-permissions:
-  contents: write
+permissions: {}
 concurrency:
   group: card-market-refresh
   cancel-in-progress: false
 jobs:
   refresh:
+    permissions:
+      contents: write
+      pages: read
+    outputs:
+      publish: ${{ steps.pages.outputs.publish }}
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 6
@@ -29,6 +33,7 @@ jobs:
         env:
           ECOS_KEY: ${{ secrets.ECOS_KEY }}
       - run: node --test scripts/test.mjs
+      - run: node scripts/pages.mjs
       - name: Save verified results
         run: |
           git config user.name 'github-actions[bot]'
@@ -40,3 +45,64 @@ jobs:
           fi
       - name: Flag complete outage
         run: node -e "if (!Object.values(require('./data/latest.json').status).includes('확인')) process.exit(1)"
+      - name: Check Pages publishing source
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.build_type'); then
+            echo "PAGES_SOURCE=$source"
+            if [ "$source" = workflow ]; then
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "::warning::Pages is not configured for Actions. Select Settings > Pages > Source > GitHub Actions."
+          echo "Public deployment pending. [Configure Pages](https://github.com/$GITHUB_REPOSITORY/settings/pages) then run this workflow again." >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload only the public dashboard
+        if: steps.pages.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: refresh
+    if: needs.refresh.outputs.publish == 'true'
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Publish dashboard
+        id: pages
+        uses: actions/deploy-pages@v4
+      - name: Verify access without GitHub credentials
+        env:
+          PAGE_URL: ${{ steps.pages.outputs.page_url }}
+        run: |
+          node --input-type=module <<'JS'
+          const base=new URL(process.env.PAGE_URL);
+          if(base.protocol!=='https:')throw Error('HTTPS required');
+          for(let i=0;i<12;i++){
+            try {
+              const read=async(path)=>{
+                const url=new URL(path,base);
+                url.searchParams.set('check',Date.now());
+                const r=await fetch(url,{redirect:'error',credentials:'omit',signal:AbortSignal.timeout(10000)});
+                if(!r.ok)throw Error('HTTP '+r.status);
+                return r.text();
+              };
+              const [html,data]=await Promise.all([read('./'),read('latest.json')]);
+              const parsed=JSON.parse(data);
+              if(!parsed.at||!html.includes('const central='+data+';')||!html.includes('startLiveUpdates();'))throw Error('Unexpected content');
+              console.log('PUBLIC_OK',base.href,parsed.at);
+              break;
+            }catch(err){
+              if(i===11)throw err;
+              await new Promise(resolve=>setTimeout(resolve,10000));
+            }
+          }
+          JS
