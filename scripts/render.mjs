@@ -1,3 +1,4 @@
+import {overview} from './overview.mjs';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {Script} from 'node:vm';
 import {urls} from './collect.mjs';
@@ -7,7 +8,7 @@ const prior=t=>String(+t.slice(0,4)-1)+t.slice(4);
 const cell=v=>String(v).replace(/[|<>\r\n]/g,' ');
 const when=t=>t.replace(/^(\d{4})Q(\d)$/,'$1년 $2분기').replace(/^(\d{4})$/,'$1년');
 function summary(d){
- const a=['# 카드 시장','',d.at?'마지막 수집 시도 **'+d.at+' KST** · 매일 오전 9시 17분 예약':'초기 수록 자료','',
+ const a=['# 카드 시장','','![신용카드 발급·이용금액 및 휴면카드 추이](overview.svg)','','',d.at?'마지막 수집 시도 **'+d.at+' KST** · 매일 오전 9시 17분 예약':'초기 수록 자료','',
   '| 지표 | 기준 | 수치 | 증감 | 수집 |','|:--|:--|--:|--:|:--|'];
  function row(name,data,unit,label){
    const t=last(data),v=data[t],month=t.length===7&&data[prior(t)]==null;
@@ -48,7 +49,11 @@ function summary(d){
 }
 export function render(d){
  const json=JSON.stringify(d).replaceAll('<','\\u003c');
- const html=readFileSync('dashboard.html','utf8').replace('/*SNAPSHOT*/null',()=>json);
+ const svg=overview(d);
+ const html=readFileSync('scripts/view.tpl','utf8').replace('/*SNAPSHOT*/null',()=>json).replace('<!--OVERVIEW-->',()=>svg);
+ if(!html.includes('const central='+json+';')||!html.includes(svg))throw Error('화면 데이터 누락');
+ writeFileSync('overview.svg',svg);
+ writeFileSync('dashboard.html',html);
  new Script(html.split('<script>')[1].split('</script>')[0]);
  writeFileSync('index.html',html);
  writeFileSync('README.md',summary(d));

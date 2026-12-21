@@ -47,3 +47,11 @@ test('접속 실패 시 이전 자료 유지',async()=>{
  for(const k of Object.keys(d.extra))assert.deepEqual(d.extra[k],data.extra[k]);
  assert.ok(Object.values(d.status).every(v=>v!=='확인'));
 });
+test('두 HTML 모두 데이터와 정적 차트를 포함함',()=>{
+ const html=readFileSync('index.html','utf8');
+ assert.equal(readFileSync('dashboard.html','utf8'),html);
+ const embedded=JSON.parse(html.match(/const central=(.*);/)[1]);
+ assert.ok(embedded.annual.length&&embedded.quarters.dorm);
+ assert.ok(html.includes(readFileSync('overview.svg','utf8')));
+ assert.ok(!html.includes('/*SNAPSHOT*/null'));
+});

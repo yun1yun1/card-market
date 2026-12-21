@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 196" width="920" height="196" role="img" aria-label="발급 장수, 이용금액, 휴면카드 추이" font-family="Malgun Gothic,Apple SD Gothic Neo,sans-serif" fill="#172638"><g transform="translate(1 1)">
+   <rect width="298" height="194" rx="12" fill="#ffffff" stroke="#d4e0e6"/>
+   <text x="20" y="31" font-size="16" font-weight="600">신용카드 발급 장수</text>
+   <text x="20" y="68" font-size="28" font-weight="bold">13,776.5<tspan font-size="15"> 만 장</tspan></text>
+   <path d="M22 92H276 M22 120H276 M22 148H276" stroke="#e8eff2"/>
+   <path d="M22.0 147.0 L64.3 134.2 L106.7 128.1 L149.0 116.2 L191.3 106.1 L233.7 100.8 L276.0 92.0" fill="none" stroke="#00776b" stroke-width="2.5" stroke-linejoin="round"/><circle cx="22.0" cy="147.0" r="2.6" fill="#00776b"/><circle cx="64.3" cy="134.2" r="2.6" fill="#00776b"/><circle cx="106.7" cy="128.1" r="2.6" fill="#00776b"/><circle cx="149.0" cy="116.2" r="2.6" fill="#00776b"/><circle cx="191.3" cy="106.1" r="2.6" fill="#00776b"/><circle cx="233.7" cy="100.8" r="2.6" fill="#00776b"/><circle cx="276.0" cy="92.0" r="4" fill="#00776b"/>
+   <g font-size="13" fill="#4e6879"><text x="20" y="178">2026-03</text>
+   <text x="278" y="178" text-anchor="end">2026-09</text></g>
+  </g><g transform="translate(311 1)">
+   <rect width="298" height="194" rx="12" fill="#ffffff" stroke="#d4e0e6"/>
+   <text x="20" y="31" font-size="16" font-weight="600">신용카드 전체 이용금액</text>
+   <text x="20" y="68" font-size="28" font-weight="bold">99.808<tspan font-size="15"> 조 원</tspan></text>
+   <path d="M22 92H276 M22 120H276 M22 148H276" stroke="#e8eff2"/>
+   <path d="M22.0 117.8 L64.3 147.0 L106.7 96.6 L149.0 120.6 L191.3 92.0 L233.7 131.7 L276.0 95.2" fill="none" stroke="#00776b" stroke-width="2.5" stroke-linejoin="round"/><circle cx="22.0" cy="117.8" r="2.6" fill="#00776b"/><circle cx="64.3" cy="147.0" r="2.6" fill="#00776b"/><circle cx="106.7" cy="96.6" r="2.6" fill="#00776b"/><circle cx="149.0" cy="120.6" r="2.6" fill="#00776b"/><circle cx="191.3" cy="92.0" r="2.6" fill="#00776b"/><circle cx="233.7" cy="131.7" r="2.6" fill="#00776b"/><circle cx="276.0" cy="95.2" r="4" fill="#00776b"/>
+   <g font-size="13" fill="#4e6879"><text x="20" y="178">2026-03</text>
+   <text x="278" y="178" text-anchor="end">2026-09</text></g>
+  </g><g transform="translate(621 1)">
+   <rect width="298" height="194" rx="12" fill="#ffffff" stroke="#d4e0e6"/>
+   <text x="20" y="31" font-size="16" font-weight="600">휴면 신용카드 · 전업 8개사</text>
+   <text x="20" y="68" font-size="28" font-weight="bold">1,808<tspan font-size="15"> 만 장</tspan></text>
+   <path d="M22 92H276 M22 120H276 M22 148H276" stroke="#e8eff2"/>
+   <path d="M22.0 147.0 L45.1 141.3 L68.2 135.1 L91.3 128.7 L114.4 122.5 L137.5 116.0 L160.5 112.0 L183.6 109.1 L206.7 103.3 M252.9 97.5 L276.0 92.0" fill="none" stroke="#00776b" stroke-width="2.5" stroke-linejoin="round"/><circle cx="22.0" cy="147.0" r="2.6" fill="#00776b"/><circle cx="45.1" cy="141.3" r="2.6" fill="#00776b"/><circle cx="68.2" cy="135.1" r="2.6" fill="#00776b"/><circle cx="91.3" cy="128.7" r="2.6" fill="#00776b"/><circle cx="114.4" cy="122.5" r="2.6" fill="#00776b"/><circle cx="137.5" cy="116.0" r="2.6" fill="#00776b"/><circle cx="160.5" cy="112.0" r="2.6" fill="#00776b"/><circle cx="183.6" cy="109.1" r="2.6" fill="#00776b"/><circle cx="206.7" cy="103.3" r="2.6" fill="#00776b"/><circle cx="252.9" cy="97.5" r="2.6" fill="#00776b"/><circle cx="276.0" cy="92.0" r="4" fill="#00776b"/>
+   <g font-size="13" fill="#4e6879"><text x="20" y="178">2023Q4</text>
+   <text x="278" y="178" text-anchor="end">2026Q3</text></g>
+  </g></svg>

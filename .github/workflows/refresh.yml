@@ -33,7 +33,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- data/latest.json README.md index.html
+          git add -- data/latest.json README.md index.html dashboard.html overview.svg
           if ! git diff --cached --quiet; then
             git commit -m "Refresh card market dashboard"
             git push origin HEAD:main
