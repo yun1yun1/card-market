@@ -14,6 +14,13 @@ jobs:
         shell: bash
         run: |
           node --input-type=module <<'JS'
+          for (const code of ['601Y003','601Y004','601Y005','601Y006']) {
+            try {
+              const res=await fetch('https://ecos.bok.or.kr/api/StatisticItemList/sample/json/kr/1/10/'+code+'/',{signal:AbortSignal.timeout(14000)});
+              const info=(await res.json()).StatisticItemList;
+              console.log('ITEM',code,info?.list_total_count,JSON.stringify(info?.row?.map(r=>[r.STAT_NAME,r.ITEM_CODE,r.ITEM_NAME,r.CYCLE,r.END_TIME,r.UNIT_NAME])));
+            } catch { console.log('No metadata',code); }
+          }
           const checks = [
             ['ECOS tables', 'https://ecos.bok.or.kr/api/StatisticTableList/sample/json/kr/1/10/','StatisticTableList'],
             ['ECOS items','https://ecos.bok.or.kr/api/StatisticItemList/sample/json/kr/1/10/722Y001/','StatisticItemList'],
