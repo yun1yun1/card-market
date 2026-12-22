@@ -1,0 +1,19 @@
+name: Inspect ECOS payment statistics
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/catalog.yml', 'scripts/catalog.mjs']
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: node scripts/catalog.mjs
+        env:
+          ECOS_KEY: ${{ secrets.ECOS_KEY }}
