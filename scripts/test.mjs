@@ -55,3 +55,22 @@ test('두 HTML 모두 데이터와 정적 차트를 포함함',()=>{
  assert.ok(html.includes(readFileSync('overview.svg','utf8')));
  assert.ok(!html.includes('/*SNAPSHOT*/null'));
 });
+
+import {record} from './history.mjs';
+test('수집 성공 시각과 통계 변경 시각을 구분하며 최근 30회만 보존',()=>{
+ const updated=structuredClone(data);
+ updated.at='2026-12-22 10:00';
+ updated.status['휴면 8개사']='확인';
+ updated.quarters.dorm['2026Q3']=100;
+ const first=record([],data,updated);
+ assert.deepEqual(first[0].changed,['휴면 8개사']);
+ const next=structuredClone(updated);
+ next.at='2026-12-22 11:00';
+ next.status['휴면 8개사']='기존 값 유지';
+ const rows=record(Array(32).fill(first[0]),updated,next);
+ assert.equal(rows.length,30);
+ assert.equal(rows[0].changedAt,updated.at);
+ assert.equal(rows[0].at,next.at);
+ assert.deepEqual(rows[0].changed,[]);
+ assert.ok(rows[0].kept.includes('휴면 8개사'));
+});

@@ -1,3 +1,38 @@
+let db={};
+const AURL='https://www.crefia.or.kr/portal/infocenter/statistics/creditcardResultUpdateView.xx',DURL='https://gongsi.crefia.or.kr/portal/creditcard/creditcardDisclosureDetail10',EURL='https://ecos.bok.or.kr/api/';
+const $=id=>document.getElementById(id),esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]), html=(k,v)=>$(k).innerHTML=v,txt=(k,v)=>$(k).textContent=v,show=(k,v=true)=>$(k).hidden=!v;
+const fmt=(v,d=3)=>Number.isFinite(v)?v.toLocaleString('ko-KR',{maximumFractionDigits:d}):'—',signed=(v,d=1)=>(v>0?'+':'')+fmt(v,d),last=a=>a[a.length-1],keys=Object.keys,empty=o=>!keys(o).length,round=v=>Math.round(v*1e8)/1e8;
+const link=(url,label)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>',opts=(arr,val)=>arr.map(([a,b])=>'<option value="'+esc(a)+'" '+(a==val?'selected':'')+'>'+esc(b)+'</option>').join(''),cycles={A:'연간',Q:'분기',M:'월별'},per={A:1,Q:4,M:12},modeNames={raw:'원값',yoy:'전년 동기비',prev:'전기비',delta:'전기 차이',diff:'두 값의 차이',ratio:'비율 A/B',share:'구성비 A/(A+B)'};
+let timer;function toast(t){txt('toast',t);show('toast');clearTimeout(timer);timer=setTimeout(()=>show('toast',false),3800)}
+const dormRefs=[['동아일보 · 2026년 3분기','https://dbr.donga.com/kfocus/view/article_no/4086'],['대한경제 · 2025년 3분기','https://www.dnews.co.kr/uhtml/view.jsp?idxno=202602111027307160579&section=S1N2'],['녹색경제신문 · 2023·24년 말','https://greened.kr/news/articleView.html?idxno=322914'],['대한경제 · 2024년 1·3분기','https://www.dnews.co.kr/uhtml/view.jsp?idxno=202504161510489620682'],['CEO스코어데일리 · 2024년 2분기','https://ceoscoredaily.com/page/view/2024080113502869533'],['대한경제 · 2025년 1·4분기','https://www.dnews.co.kr/m_home/view.jsp?idxno=202604161500426080567'],['더팩트 · 2025·26년 2분기','https://m.tf.co.kr/amp/ogmeta/2357604.htm']];
+const blocks=[['issue','신용·체크 발급 장수','신용·체크 합계','만 장',r=>(r[1]+r[2])/10],['ic','신용카드 발급 장수','연말 잔량','만 장',r=>r[1]/10],['id','체크카드 발급 장수','연말 잔량','만 장',r=>r[2]/10],['pay','신용·체크 결제금액','신용 일반·할부 + 체크','조 원',r=>(r[4]+r[5]+r[7])/1000],['pc','신용카드 결제금액','일반 + 할부','조 원',r=>(r[4]+r[5])/1000],['pd','체크카드 결제금액','연간 이용액','조 원',r=>r[7]/1000],['lump','신용카드 일반 결제','일반','조 원',r=>r[4]/1000],['inst','신용카드 할부 결제','할부','조 원',r=>r[5]/1000],['cash','현금서비스','결제액 합산 제외','조 원',r=>r[6]/1000],['allc','신용카드 이용금액','현금서비스 포함','조 원',r=>r[3]/1000],['share','체크카드 결제 비중','체크 ÷ 전체 결제액','%',r=>100*r[7]/(r[4]+r[5]+r[7])]];
+function rebuild(){
+ db={};for(let [id,name,note,u,fn] of blocks){let data={};for(let r of central.annual)data[r[0]]=round(fn(r));db[id]={name,note,unit:u,f:'A',data,src:'여신금융협회 연도별 신용카드 이용실적 · 카드사 및 겸영은행',url:AURL}}
+ db.dorm={name:'휴면 신용카드',note:'전업 8개사 · 일부 분기 미수록',unit:'만 장',f:'Q',data:{...central.quarters.dorm},src:'여신금융협회 공시 및 인용 보도 · 8개 전업사(BC 포함) · 2025년 2분기는 2026년 2분기 수와 전년 대비 증가분의 차이',url:DURL};
+
+ for(let [bank,name,url] of [
+ ['국민','KB국민카드','https://card.kbcard.com/SVC/DVIEW/HSHMCXCRSZZC0010'],
+ ['하나','하나카드','https://www.hanacard.co.kr/OKP00102500N.web?mID=OKP00102500N&schID=kcd']]){
+  for(let [type,u] of [['수','만 장'],['비중','%']]){
+    let id='d_'+bank+type;
+    db[id]={name:name+' 휴면 '+(type==='수'?'장수':type),unit:u,f:'Q',data:{...central.quarters[id]},src:name+' 휴면 신용카드 공시',url,note:'개별 카드사 공시'};
+  }
+ }
+ db.half={name:'상반기 신용·체크카드 이용액',f:'A',unit:'조 원',data:{2025:595.7,2026:635.3},src:'아시아경제 · 금융감독원 상반기 실적 인용',url:'https://view.asiae.co.kr/article/2026082616292002689',note:'매년 1~6월 · 2026년 잠정'};
+ Object.assign(db,central.extra);enrich()
+}
+const codes=s=>keys(s.data).sort(),latest=s=>last(codes(s)),freq=t=>t.includes('Q')?'Q':t.length===7?'M':'A';
+function serial(t){let f=freq(t);return +t.slice(0,4)*per[f]+(f==='A'?0:+t.slice(5)-1)}
+function from(n,f){let p=per[f],y=Math.floor(n/p);return String(y)+(f==='A'?'':f==='Q'?'Q'+(n%4+1):'-'+String(n%12+1).padStart(2,'0'))}
+function step(t,n){return from(serial(t)+n,freq(t))}
+function label(t){return t.includes('Q')?t.replace('Q','년 ')+'분기':t.length===4?t+'년':t.replace('-','.')}
+function when(s,t){let f=s.f;return f==='Q'?t.replace('Q','.')+'Q':label(t)}
+function rate(v,b){return Number.isFinite(v)&&Number.isFinite(b)&&b!==0?round((v/b-1)*100):null}
+function compute(a,t,m){
+ const x=a[0].data[t],y=a[1]&&a[1].data[t];
+ if(['diff','ratio','share'].includes(m))return [!Number.isFinite(x)||!Number.isFinite(y)?null:m==='diff'?round(x-y):m==='ratio'?y===0?null:round(100*x/y):x+y===0?null:round(100*x/(x+y))];
+ return a.map(s=>{let v=s.data[t],b=s.data[step(t,m==='yoy'?-per[s.f]:-1)];return m==='raw'?(v==null?null:v):m==='delta'?(v==null||b==null?null:round(v-b)):rate(v,b)})
+}
 // Every computed metric uses matching periods and compatible units.
 const moneyCode='e601Y003_M_200000~00',countCode='e601Y003_M_100000~00',issuedCode='e601Y003_M_300000~00';
 function derive(id,name,unit,numer,denom,factor,note){
@@ -16,86 +51,141 @@ function enrich(){
  derive('cashRate','신용 이용액 중 현금서비스 비중','%','cash','allc',100,'현금서비스 ÷ 신용카드 전체 이용금액');
 }
 const indicatorGroups=[
- ['월별',[[moneyCode,'이용금액'],[countCode,'이용건수'],['meanPay','건당 이용금액'],[issuedCode,'발급 장수']]],
- ['연간',[['pay','결제금액'],['issue','발급 장수'],['ic','신용 발급'],['id','체크 발급'],['debitCards','체크 발급 비중'],['pc','신용 결제'],['pd','체크 결제'],['share','체크 결제 비중'],['lump','신용 일반'],['inst','신용 할부'],['instRate','신용 할부 비중'],['allc','신용 이용금액'],['cash','현금서비스'],['cashRate','현금서비스 비중'],['half','상반기 이용액']]],
- ['휴면',[['dorm','전업 8개사'],['d_국민수','KB국민 장수'],['d_국민비중','KB국민 비중'],['d_하나수','하나 장수'],['d_하나비중','하나 비중']]]
+ ['월별 신용카드',[[moneyCode,'이용금액'],[countCode,'이용건수'],['meanPay','건당 이용금액'],[issuedCode,'발급 장수']]],
+ ['연간 실적',[['pay','신용·체크 결제금액'],['issue','신용·체크 발급 장수'],['ic','신용 발급'],['id','체크 발급'],['debitCards','체크 발급 비중'],['pc','신용 결제'],['pd','체크 결제'],['share','체크 결제 비중'],['lump','신용 일반'],['inst','신용 할부'],['instRate','신용 할부 비중'],['allc','신용 이용금액'],['cash','현금서비스'],['cashRate','현금서비스 비중'],['half','상반기 이용액']]],
+ ['휴면카드',[['dorm','전업 8개사'],['d_국민수','KB국민 장수'],['d_국민비중','KB국민 비중'],['d_하나수','하나 장수'],['d_하나비중','하나 비중']]]
 ];
-let topic=0;
-function openMetric(id){
- if(!db[id])return;
- cur={ids:[id],mode:'raw',years:db[id].f==='M'?1:db[id].f==='Q'?3:5};
- render();
- if(window.innerWidth<910||$('analysis').getBoundingClientRect().top<0)$('analysis').scrollIntoView({block:'start'});
-}
-function openTopic(i){
- const item=indicatorGroups[i][1].find(([id])=>db[id]);
- if(item)openMetric(item[0]);
-}
-function mini(s){
- const ts=codes(s).slice(-12),vals=ts.map(t=>s.data[t]);
- if(ts.length<2)return '';
- const low=Math.min(...vals),span=Math.max(...vals)-low||1,first=serial(ts[0]),n=serial(last(ts))-first;
- const pts=ts.map((t,i)=>[3+94*(serial(t)-first)/n,35-29*(vals[i]-low)/span]);
- const path=pts.map(([x,y],i)=>(i&&step(ts[i-1],1)===ts[i]?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)).join(' ');
- return '<svg class="spark" viewBox="0 0 100 42" aria-hidden="true"><path d="'+path+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="97" cy="'+last(pts)[1]+'" r="2.8" fill="currentColor"/></svg>'
-}
-function shortValue(s,t){
- return fmt(s.data[t],s.unit==='원'?0:s.unit==='조 원'?3:2)+' <small>'+esc(s.unit)+'</small>';
-}
-function indicatorList(){
- const chosen=indicatorGroups.findIndex(([,items])=>items.some(([id])=>id===cur.ids[0]));
- if(chosen>=0)topic=chosen;
- const items=indicatorGroups[topic][1].filter(([id])=>db[id]);
- html('topics',indicatorGroups.map(([name,group],i)=>'<button aria-pressed="'+(i===topic)+'" onclick="openTopic('+i+')" '+(group.some(([id])=>db[id])?'':'disabled')+'>'+name+'</button>').join(''));
-
- txt('scope',['신용카드 · 한국은행','신용·체크카드 · 연간 실적','휴면 신용카드 · 분기 공시'][topic]);
- html('metrics',items.map(([id,name])=>{
-   const s=db[id],date=latest(s);
-   return '<button class="pickMetric" aria-pressed="'+cur.ids.includes(id)+'" onclick="openMetric(\''+id+'\')"><span>'+name+'<small>'+label(date)+'</small></span><b>'+shortValue(s,date)+'</b></button>'
- }).join(''));
- const compare=topic===1?[['ic','id','발급 장수 비교'],['pc','pd','결제금액 비교']]:topic===2?[['d_국민수','d_하나수','장수 비교'],['d_국민비중','d_하나비중','비중 비교']]:[];
- html('metricTools',compare.map(([a,b,l])=>'<button onclick="choose([\''+a+'\',\''+b+'\'])">'+l+'</button>').join('')||'<button onclick="findBox()">전체 지표 검색 · '+keys(db).length+'개</button>');
- const curRow=$('metrics').querySelector('[aria-pressed="true"]');
- $('metrics').scrollTop=curRow&&curRow.offsetTop+curRow.offsetHeight>$('metrics').clientHeight?curRow.offsetTop-45:0;
-}
-function breakdown(){
- const year=latest(db.pay),ids=['lump','inst','pd'],names=['신용 일반','신용 할부','체크'],colors=['#087b70','#6e87b6','#d3984d'];
- const vals=ids.map(id=>db[id].data[year]),total=vals.reduce((a,b)=>a+b,0);
- txt('compositionYear',label(year));
- if(vals.every(Number.isFinite)&&total>0&&Math.abs(total-db.pay.data[year])<0.0001){
-   html('mix','<div class="mixBar">'+vals.map((v,i)=>'<span style="width:'+v/total*100+'%;background:'+colors[i]+'"></span>').join('')+'</div>'+
-     vals.map((v,i)=>'<button class="mixRow" onclick="openMetric(\''+ids[i]+'\')"><span><i style="background:'+colors[i]+'"></i>'+names[i]+'</span><b>'+fmt(v,3)+' 조 원</b><em>'+fmt(v/total*100,1)+'%</em></button>').join(''));
- }else txt('mix','세부 항목의 기준 연도와 합계를 확인하세요.');
- const banks=[['국민','KB국민'],['하나','하나']];
- const dates=codes(db.d_국민수).filter(t=>banks.every(([name])=>['수','비중'].every(k=>Number.isFinite(db['d_'+name+k].data[t]))));
- const t=last(dates);
- txt('bankDate',t?label(t):'');
- if(!t){txt('bankRows','같은 분기 자료가 없습니다.');return}
- html('bankRows','<div class="bankRow small"><span>카드사</span><span>휴면 장수</span><span>비중</span><span>전분기비</span></div>'+banks.map(([bank,name])=>{
-   const n=db['d_'+bank+'수'],p=db['d_'+bank+'비중'],prev=p.data[step(t,-1)];
-   return '<button class="bankRow" onclick="openMetric(\'d_'+bank+'비중\')"><span>'+name+'</span><b>'+fmt(n.data[t],2)+' 만 장</b><b>'+fmt(p.data[t],2)+'%</b><span>'+(prev==null?'—':signed(round(p.data[t]-prev),2)+'%p')+'</span></button>'
- }).join('')+'<button class="bankLink" onclick="cur.years=3;choose([\'d_국민비중\',\'d_하나비중\']);$(\'analysis\').scrollIntoView()">분기별 비중 비교 →</button>');
-}
-function marketPanels(){
- indicatorList();breakdown();
- Array.from($('tiles').children).forEach((el,i)=>{
-   el.insertAdjacentHTML('beforeend',mini(db[pins[i]]||db[bases[i]]));
- });
- const s=active[0];
- txt('origin',s.f==='M'&&s.src.includes('한국은행')?'한국은행 ECOS':s.src.split(' · ')[0]);
-}
-function marketBook(){
- const result={},metadata=[['지표','단위','주기','산출 기준','출처','원문']];
- for(const [title,items] of indicatorGroups){
-   const list=items.filter(([id])=>db[id]).map(([id])=>db[id]);
-   if(!list.length)continue;
-   const dates=[...new Set(list.flatMap(s=>codes(s)))].sort();
-   result[title]=[['기준 기간',...list.map(s=>s.name+' ('+s.unit+')')],...dates.map(t=>[t,...list.map(s=>s.data[t]??null)])];
-   for(const s of list)metadata.push([s.name,s.unit,cycles[s.f],s.note,s.src,s.url||'']);
+const refsByQuarter={'2023Q4':2,'2024Q1':3,'2024Q2':4,'2024Q3':3,'2024Q4':2,'2025Q1':5,'2025Q2':6,'2025Q3':1,'2025Q4':5,'2026Q2':6,'2026Q3':0};
+function references(id,t){
+ const s=db[id];
+ if(!Number.isFinite(s.data[t]))return [];
+ if(id==='dorm'){
+   const ref=dormRefs[refsByQuarter[t]];
+   return ref?[[ref[0]+(t==='2025Q2'?' (역산)':''),ref[1]]]:[['여신금융협회 휴면카드 공시',DURL]];
  }
- result['출처']=[...metadata,...dormRefs.map(([name,url])=>['휴면카드','','분기','공시 인용',name,url])];
- return book(result);
+ if(id==='meanPay')return [moneyCode,countCode].flatMap(k=>references(k,t));
+ return [[s.src,s.url]];
 }
-function downloadMarket(){
- download(marketBook(),'카드시장_주요지표_'+central.at.slice(0,10)+'.xlsx');
+function sourceNote(id){
+ const s=db[id];
+ if(s.f==='M'){
+   const rows=id==='meanPay'?[db[moneyCode],db[countCode]]:[s];
+   const code=rows.map(o=>o.src.split(' · ').pop()).join(', ');
+   const kept=rows.some(o=>central.status['ECOS '+o.name]!=='확인');
+   return ['한국은행 ECOS · 신용카드',EURL,'통계표 601Y003 · 항목 '+code+' · '+(id==='meanPay'?s.note:s.note.split(' · ').slice(1).join(' · ')),kept];
+ }
+ if(id==='dorm')return ['여신금융협회 휴면 신용카드 공시',DURL,'전업 8개사(BC 포함) · 공시 인용 보도 기준. 2025년 2분기는 전년 대비 증가분으로 역산했습니다.',central.status['휴면 8개사']!=='확인'];
+ if(s.f==='Q'){
+   const name=id.includes('국민')?'KB국민카드':'하나카드';
+   return [name+' · 휴면 신용카드 수 및 비중',s.url,'분기 말 기준 · '+(s.unit==='%'?'전체 신용카드 중 휴면 비중':name==='하나카드'?'장 → 만 장':'천 장 → 만 장'),central.status[name]!=='확인'];
+ }
+ if(id==='half')return [s.src,s.url,s.note+' · 고정 참고 자료',false];
+ return ['여신금융협회 · 연도별 신용카드 이용실적',AURL,'카드사 및 겸영은행 · '+s.note,central.status['연간 실적']!=='확인'];
+}
+const modesInfo={raw:'발표값 또는 산출값',yoy:'(현재 값 ÷ 전년 같은 기간 값 − 1) × 100',prev:'(현재 값 ÷ 바로 전 기간 값 − 1) × 100',delta:'현재 값 − 바로 전 기간 값',diff:'A − B',ratio:'A ÷ B × 100',share:'A ÷ (A + B) × 100'};
+const modeLabels={raw:'원값',yoy:'전년 동기비',prev:'전기비',delta:'전기 차이',diff:'차이 A−B',ratio:'비율 A/B',share:'구성비 A/(A+B)'};
+let topic=0,ids=[moneyCode],comparing=false,mode='raw',years=1,begin='',end='',active=[],unit='',chartRows=[],title='';
+const items=()=>indicatorGroups[topic][1].filter(([id])=>db[id]);
+function validPair(a,b){
+ return a!==b&&db[a].f===db[b].f&&db[a].unit===db[b].unit;
+}
+function pickTopic(i){
+ if(!indicatorGroups[i][1].some(([id])=>db[id]))return;
+ topic=i;ids=[items()[0][0]];comparing=false;mode='raw';years=[1,5,3][i];begin=end='';render();
+}
+function selectMetric(id){
+ if(comparing){
+   if(!validPair(ids[0],id))return;
+   ids=[ids[0],id];comparing=false;
+ }else ids=[id];
+ mode='raw';if(!years)years=-1;
+ render();
+}
+function toggleCompare(){
+ if(ids.length===2){ids=ids.slice(0,1);mode='raw';comparing=false}
+ else comparing=!comparing;
+ render();
+}
+function setMode(value){mode=value;render()}
+function setPeriod(value){years=value;if(value===0){begin=chartRows[0].t;end=last(chartRows).t}render()}
+function setBounds(which,v){if(which==='begin'){begin=v;if(begin>end)end=begin}else{end=v;if(end<begin)begin=end}render()}
+function button(action,name,on,disable=false){
+ return '<button onclick="'+action+'" aria-pressed="'+on+'" '+(disable?'disabled':'')+'>'+esc(name)+'</button>';
+}
+function choosePanel(){
+ html('topics',indicatorGroups.map(([name,group],i)=>button('pickTopic('+i+')',name,i===topic,!group.some(([id])=>db[id]))).join(''));
+ const canPair=items().some(([id])=>validPair(ids[0],id));
+ show('compare',canPair);
+ txt('compare',comparing?'선택 취소':ids.length===2?'비교 해제':'＋ 지표 비교');
+ show('pickHelp',comparing);
+ txt('pickHelp','같은 단위의 두 번째 지표를 선택하세요.');
+ const area=$('metrics');
+ area.dataset.topic=topic;area.style.setProperty('--cols',topic===0?4:5);
+ html('metrics',items().map(([id,name])=>{
+   const s=db[id],t=latest(s),v=s.data[t],p=s.data[step(t,-per[s.f])];
+   const pct=s.unit==='%',change=pct&&p!=null?round(v-p):rate(v,p);
+   const comparison=change==null?'비교 자료 없음':(s.f==='A'?'전년 대비 ':'전년 동기비 ')+'<b class="'+(change<0?'loss':'gain')+'">'+signed(change,pct?2:1)+(pct?'%p':'%')+'</b>';
+   const rank=ids.indexOf(id),tag=rank===-1||ids.length===1?'':rank===0?'A · ':'B · ';
+   return '<button aria-pressed="'+(rank>=0)+'" class="'+(topic===1?'annual ':'')+(rank===1?'second':'')+'" onclick="selectMetric(\''+id+'\')" '+(comparing&&!validPair(ids[0],id)?'disabled':'')+'><span class="bar"><span class="metric">'+tag+esc(name)+'</span><small>'+label(t)+'</small></span><strong>'+fmt(v,s.unit==='원'?0:s.unit==='조 원'?3:2)+' <small>'+esc(s.unit)+'</small></strong>'+(topic!==1?'<small>'+comparison+'</small>':'')+'</button>';
+ }).join(''));
+}
+function createRows(){
+ const f=active[0].f;
+ const first=active.map(s=>codes(s)[0]).sort()[0],final=last(active.map(latest).sort());
+ const options=[];
+ for(let k=serial(first);k<=serial(final);k++){const t=from(k,f);options.push([t,label(t)])}
+ if(years===0){
+   if(!begin||begin<first||begin>final)begin=first;
+   if(!end||end>final||end<begin)end=final;
+ }else{
+   begin=years<0?first:from(Math.max(serial(first),serial(final)-years*per[f]+1),f);
+   end=final;
+ }
+ const combined=['diff','ratio','share'].includes(mode);
+ unit=['yoy','prev','share','ratio'].includes(mode)?'%':['delta','diff'].includes(mode)&&active[0].unit==='%'?'%p':active[0].unit;
+ chartRows=options.filter(([t])=>t>=begin&&t<=end).map(([t])=>({t,v:compute(active,t,mode),raw:active.map(s=>s.data[t]??null)}));
+ const modes=keys(modeLabels).slice(0,ids.length===2?7:4);
+ html('mode',modes.map(m=>button("setMode('"+m+"')",modeLabels[m],m===mode)).join(''));
+ html('period',(f==='A'?[3,5,10,-1,0]:[1,3,5,-1,0]).map(n=>button('setPeriod('+n+')',n===-1?'전체':n===0?'직접 설정':n+'년',years===n)).join(''));
+ show('range',years===0);
+ if(!years)html('range','<select aria-label="시작 기간" onchange="setBounds(\'begin\',this.value)">'+opts(options,begin)+'</select> ~ <select aria-label="종료 기간" onchange="setBounds(\'end\',this.value)">'+opts(options,end)+'</select>');
+ title=active.map(s=>s.name).join(' · ')+(ids.length===2?' 비교':' 추이');
+ txt('title',title);
+ txt('span',label(begin)+' – '+label(end)+'　·　'+cycles[f]+'　·　단위 '+unit);
+ const r=last(chartRows.filter(row=>row.v.some(Number.isFinite)));
+ const mark=(i,name)=>'<span><i style="background:'+colors[i]+'"></i>'+esc(name)+'</span>';
+ const format=(n)=>Number.isFinite(n)?fmt(n,unit==='원'?0:3)+' '+unit:'—';
+ let line=r?'<small>'+label(r.t)+'</small>':'<small>이 기간에는 계산할 수 있는 값이 없습니다.</small>';
+ if(r)line+=combined?mark(0,modeLabels[mode]+'　'+format(r.v[0])):active.map((s,i)=>mark(i,(ids.length===2?(i?'B · ':'A · '):'')+s.name+'　'+format(r.v[i]))).join('');
+ html('legends',line);
+ $('png').disabled=!r;
+}
+function fillSources(){
+ html('sources',ids.map((id,i)=>{
+   const [name,url,note,stale]=sourceNote(id);
+   const t=last(codes(db[id]).filter(t=>t>=begin&&t<=end));
+   const recent=id==='dorm'&&t&&refsByQuarter[t]!=null?' · '+link(dormRefs[refsByQuarter[t]][1],label(t)+' 인용 원문 ↗'):'';
+   return '<p><b>'+(ids.length===2?(i?'B ':'A '):'')+'출처　</b>'+link(url,name+' ↗')+'　'+esc(note)+recent+(stale?'　<span style="color:#915515">수집 실패 · 기존 값 유지</span>':'')+'</p>'
+ }).join('')+(mode==='raw'?'':'<p>계산　'+esc(modesInfo[mode])+'</p>'));
+ const head=['기준 기간',...active.map(s=>s.name+' ('+s.unit+')')];
+ if(mode!=='raw')head.push(...chartRows[0].v.map((v,i)=>(chartRows[0].v.length===2?(i?'B ':'A '):'')+modeLabels[mode]+' ('+unit+')'));
+ const values=chartRows.map(r=>[label(r.t),...r.raw,...(mode==='raw'?[]:r.v)]);
+ const rowRefs=chartRows.map(r=>[...new Map(ids.flatMap(id=>references(id,r.t)).map(([name,url])=>[url,name])).entries()]);
+ html('table','<table><thead><tr>'+[...head,'원문'].map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+values.map((cells,i)=>'<tr>'+cells.map(x=>'<td>'+(typeof x==='string'?esc(x):fmt(x,5))+'</td>').join('')+'<td>'+(rowRefs[i].map(([url,name])=>link(url,name)).join(' · ')||'—')+'</td></tr>').reverse().join('')+'</tbody></table>');
+ return [head,...values];
+}
+function showIssuers(){
+ show('issuers',topic===2);
+ if(topic!==2)return;
+ const date=last(codes(db.d_국민수).filter(t=>['d_국민비중','d_하나수','d_하나비중'].every(id=>Number.isFinite(db[id].data[t]))));
+ if(!date){show('issuers',false);return}
+ html('issuers','<h2>카드사별 휴면 현황 <small>'+label(date)+'</small></h2><p>개별 공시를 수집 중인 두 회사입니다. 전업 8개사 합계에는 나머지 6개사도 포함됩니다.</p><div class="scroll"><table><thead><tr><th>카드사 · 원문</th><th>휴면 장수</th><th>비중</th><th>비중 전분기 차이</th></tr></thead><tbody>'+['국민','하나'].map(bank=>{
+   const n=db['d_'+bank+'수'],s=db['d_'+bank+'비중'],p=s.data[step(date,-1)];
+   return '<tr><td>'+link(s.url,bank==='국민'?'KB국민카드 ↗':'하나카드 ↗')+'</td><td>'+fmt(n.data[date],4)+' 만 장</td><td>'+fmt(s.data[date],2)+'%</td><td>'+(p==null?'—':signed(round(s.data[date]-p),2)+'%p')+'</td></tr>'
+ }).join('')+'</tbody></table></div>');
+}
+function render(){
+ if(!ids.every(id=>db[id])){topic=indicatorGroups.findIndex(([,group])=>group.some(([id])=>db[id]));ids=[items()[0][0]];mode='raw';comparing=false}
+ active=ids.map(id=>db[id]);
+ choosePanel();createRows();fillSources();showIssuers();plot();status();
 }
