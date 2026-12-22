@@ -70,7 +70,13 @@ export async function collect(d,series,at,key,read=request,log=console.log){
    if(i===0){d.annual=parseAnnual(page,d.annual);return;}
    const rows=i===1?parseEight(page):parseIssuer(page,i===2);
    const values=col=>Object.fromEntries(Object.entries(rows).map(([t,v])=>[t,v[col]]));
-   if(i===1){q.dorm=merge(q.dorm,values(0));return;}
+   if(i===1){
+     const observed=values(0);
+     q.dorm=merge(q.dorm,observed);
+     // Only quarters read from all eight issuers supersede press citations.
+     d.dormOfficial=[...new Set([...(d.dormOfficial||[]),...Object.keys(observed)])].sort();
+     return;
+   }
    const bank=i===2?'국민':'하나',n='d_'+bank+'수',p='d_'+bank+'비중';
    const counts=merge(q[n],values(0)),ratios=merge(q[p],values(1));
    q[n]=counts;q[p]=ratios;

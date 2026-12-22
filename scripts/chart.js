@@ -20,7 +20,7 @@ function plot(target){
  sv.innerHTML=out+'</g><path id="pointer" stroke="#8296aa" stroke-dasharray="3 3"/>';
  if(target)return;
  function hover(ev){let x=ev.clientX-sv.getBoundingClientRect().left,i=Math.max(0,Math.min(rows.length-1,Math.round((x-left)/(right-left)*(rows.length-1)))),r=rows[i];
- $('pointer').setAttribute('d','M'+xx(i)+' '+top+' V'+bottom);html('tip','<b>'+label(r.t)+'</b>'+r.v.map((v,k)=>'<div>'+esc(r.v.length===1&&active.length===2?modeLabels[mode]:active[k].name)+'　'+fmt(v,5)+' '+esc(v==null?'':unit)+'</div>').join(''));show('tip');$('tip').style.left=Math.max(0,xx(i)+15+$('tip').offsetWidth>w?xx(i)-15-$('tip').offsetWidth:xx(i)+15)+'px';$('tip').style.top='30px'}
+ $('pointer').setAttribute('d','M'+xx(i)+' '+top+' V'+bottom);html('tip','<b>'+label(r.t)+'</b>'+(ids[0]==='dorm'?'<div>'+esc(dormBasis(r.t))+'</div>':'')+r.v.map((v,k)=>'<div>'+esc(r.v.length===1&&active.length===2?modeLabels[mode]:active[k].name)+'　'+fmt(v,5)+' '+esc(v==null?'':unit)+'</div>').join(''));show('tip');$('tip').style.left=Math.max(0,xx(i)+15+$('tip').offsetWidth>w?xx(i)-15-$('tip').offsetWidth:xx(i)+15)+'px';$('tip').style.top='30px'}
  sv.onmousemove=sv.onclick=hover;sv.onmouseleave=()=>{show('tip',false);if($('pointer'))$('pointer').setAttribute('d','')}
 }
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -48,7 +48,7 @@ function marketBook(){
  for(const id of ids){
    const [name,url,note,kept]=sourceNote(id);
    meta.push([db[id].name,name,note,url,central.at+(kept?' · 기존 값 유지':'')]);
-   if(id==='dorm')for(const {t} of chartRows)for(const [source,uri] of references(id,t))meta.push([label(t),source,'전업 8개사 합계',uri,'']);
+   if(id==='dorm')for(const {t} of chartRows)for(const [source,uri] of references(id,t))meta.push([label(t),source,dormBasis(t),uri,'']);
  }
  meta.push(['계산',modeLabels[mode],modesInfo[mode],'','']);
  if(mode==='share'){
@@ -65,8 +65,8 @@ function marketBook(){
  groups['조회 출처']=meta;
  groups['전체 출처']=[['지표','자료명','산출 및 단위 기준','원문','수집 상태'],...indicatorGroups.flatMap(([,items])=>items.map(([id])=>id)).map(id=>{
    const [name,url,note,kept]=sourceNote(id);
-   return [cycles[db[id].f]+' · '+db[id].name,name,note,url,kept?'기존 값 유지':id==='half'?'고정 참고 자료':'확인'];
- }),...codes(db.dorm).flatMap(t=>references('dorm',t).map(([name,url])=>[label(t),name,'전업 8개사 휴면 장수',url,'']))];
+   return [cycles[db[id].f]+' · '+db[id].name,name,note,url,id==='dorm'?dormBasis(latest(db.dorm)):kept?'기존 값 유지':id==='half'?'고정 참고 자료':'확인'];
+ }),...codes(db.dorm).flatMap(t=>references('dorm',t).map(([name,url])=>[label(t),name,dormBasis(t),url,'']))];
  return book(groups);
 }
 function saveExcel(){download(marketBook(),fileName('xlsx'))}
@@ -76,7 +76,7 @@ function chartImage(){
  const text=(x,y,size,value,weight=400,color='#172d41')=>'<text x="'+x+'" y="'+y+'" fill="'+color+'" font-size="'+size+'" font-weight="'+weight+'">'+esc(value)+'</text>';
  const summary=ids.map((id,i)=>text(46,605+i*27,15,(ids.length===1?'출처':i?'B 출처':'A 출처')+'   '+sourceNote(id)[0]+(db[id].code||db[id].f==='M'?'  ·  '+sourceNote(id)[2].split(' · ').slice(0,2).join(' · '):'')+(sourceNote(id)[3]?'  ·  기존 값 유지':''),400,'#4c6576')).join('');
  const legend=active.map((s,i)=>'<circle cx="'+(52+475*i)+'" cy="132" r="5" fill="'+(chartRows[0].v.length===1?colors[0]:colors[i])+'"/>'+text(66+475*i,138,17,(active.length===1?'':i?'B  ':'A  ')+s.name,500)).join('');
- const source='지급결제 통계    /    '+central.at+' KST 수집 시도';
+ const source='지급결제 통계    /    '+central.at+' KST 수집 시도'+(ids[0]==='dorm'?'    /    '+[...new Set(chartRows.map(r=>dormBasis(r.t)))].join(' · '):'');
  const content='<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1400" viewBox="0 0 1200 700" font-family="Malgun Gothic,Apple SD Gothic Neo,Noto Sans CJK KR,sans-serif"><rect width="1200" height="700" fill="white"/>'+
    text(46,56,30,title,700)+text(46,93,18,label(begin)+' – '+label(end)+'    ·    '+modeLabels[mode]+'    ·    '+unit,500,'#007367')+legend+
    '<g transform="translate(40 155)">'+svg.innerHTML+'</g><path d="M46 572H1154" stroke="#dae3e8"/>'+summary+text(46,676,14,source,400,'#546b7e')+'</svg>';

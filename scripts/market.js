@@ -8,7 +8,7 @@ const dormRefs=[['동아일보 · 2026년 3분기','https://dbr.donga.com/kfocus
 const blocks=[['issue','신용·체크 발급 장수','신용·체크 합계','만 장',r=>(r[1]+r[2])/10],['ic','신용카드 발급 장수','연말 잔량','만 장',r=>r[1]/10],['id','체크카드 발급 장수','연말 잔량','만 장',r=>r[2]/10],['pay','신용·체크 결제금액','신용 일반·할부 + 체크','조 원',r=>(r[4]+r[5]+r[7])/1000],['pc','신용카드 결제금액','일반 + 할부','조 원',r=>(r[4]+r[5])/1000],['pd','체크카드 결제금액','연간 이용액','조 원',r=>r[7]/1000],['lump','신용카드 일반 결제','일반','조 원',r=>r[4]/1000],['inst','신용카드 할부 결제','할부','조 원',r=>r[5]/1000],['cash','현금서비스','결제액 합산 제외','조 원',r=>r[6]/1000],['allc','신용카드 이용금액','현금서비스 포함','조 원',r=>r[3]/1000],['share','체크카드 결제 비중','체크 ÷ 전체 결제액','%',r=>100*r[7]/(r[4]+r[5]+r[7])]];
 function rebuild(){
  db={};for(let [id,name,note,u,fn] of blocks){let data={};for(let r of central.annual)data[r[0]]=round(fn(r));db[id]={name,note,unit:u,f:'A',data,src:'여신금융협회 연도별 신용카드 이용실적 · 카드사 및 겸영은행',url:AURL}}
- db.dorm={name:'휴면 신용카드',note:'전업 8개사 · 일부 분기 미수록',unit:'만 장',f:'Q',data:{...central.quarters.dorm},src:'여신금융협회 공시 및 인용 보도 · 8개 전업사(BC 포함) · 2025년 2분기는 2026년 2분기 수와 전년 대비 증가분의 차이',url:DURL};
+ db.dorm={name:'전업 8개사 휴면 신용카드',note:'전업 8개사 · 일부 분기 미수록',unit:'만 장',f:'Q',data:{...central.quarters.dorm},src:'전업 8개사(BC 포함) · 분기별 자료 출처 참조',url:DURL};
 
  for(let [bank,name,url] of [
  ['국민','KB국민카드','https://card.kbcard.com/SVC/DVIEW/HSHMCXCRSZZC0010'],
@@ -55,12 +55,33 @@ function enrich(){
  derive('cashRate','신용 이용액 중 현금서비스 비중','%','cash','allc',100,'현금서비스 ÷ 신용카드 전체 이용금액');
 }
 const refsByQuarter={'2023Q4':2,'2024Q1':3,'2024Q2':4,'2024Q3':3,'2024Q4':2,'2025Q1':5,'2025Q2':6,'2025Q3':1,'2025Q4':5,'2026Q2':6,'2026Q3':0};
+function dormBasis(t){
+ if(!Number.isFinite(db.dorm.data[t]))return '미수록';
+ if(central.dormOfficial?.includes(t))return '협회 공시 직접 합산';
+ if(t==='2025Q2')return '보도 수치로 역산';
+ if(t==='2024Q3')return '보도별 차이 · 대한경제 1,535만 장, 동아일보 1,536만 장';
+ return refsByQuarter[t]!=null?'언론 보도 인용':'출처 확인 필요';
+}
+function dormSummary(){
+ const dates=codes(db.dorm),n=dates.filter(t=>central.dormOfficial?.includes(t)).length;
+ const details=[];
+ if(n<dates.length)details.push(n?'협회 공시와 보도 인용이 섞인 참고 자료입니다.':'여신금융협회 자료를 인용한 보도입니다. 협회 원표와 대조하지 못했습니다.');
+ else details.push('여신금융협회 공시에서 전업 8개사의 휴면 장수를 합산했습니다.');
+ if(dormBasis('2024Q3').startsWith('보도별'))details.push('2024년 3분기는 보도별로 1만 장 차이가 있습니다.');
+ if(dormBasis('2025Q2').includes('역산'))details.push('2025년 2분기는 전년 대비 증가분으로 역산했습니다.');
+ if(!Number.isFinite(db.dorm.data['2026Q1']))details.push('2026년 1분기는 미수록입니다.');
+ return details.join(' ');
+}
 function references(id,t){
  const s=db[id];
  if(!Number.isFinite(s.data[t]))return [];
  if(id==='dorm'){
+   if(central.dormOfficial?.includes(t))return [['여신금융협회 8개사 직접 합산',DURL]];
    const ref=dormRefs[refsByQuarter[t]];
-   return ref?[[ref[0]+(t==='2025Q2'?' (역산)':''),ref[1]]]:[['여신금융협회 휴면카드 공시',DURL]];
+   if(!ref)return [];
+   const list=[[ref[0]+(t==='2025Q2'?' (역산)':''),ref[1]]];
+   if(t==='2024Q3')list.push(['동아일보 · 비교 보도',dormRefs[0][1]]);
+   return list;
  }
  if(id==='meanPay')return [moneyCode,countCode].flatMap(k=>references(k,t));
  return [[s.src,s.url]];
@@ -77,7 +98,11 @@ function sourceNote(id){
    const kept=rows.some(o=>central.status['ECOS '+o.name]!=='확인');
    return ['한국은행 ECOS · 신용카드',EURL,'통계표 601Y003 · 항목 '+code+' · '+(id==='meanPay'?s.note:s.note.split(' · ').slice(1).join(' · ')),kept];
  }
- if(id==='dorm')return ['여신금융협회 휴면 신용카드 공시',DURL,'전업 8개사(BC 포함) · 공시 인용 보도 기준. 2025년 2분기는 전년 대비 증가분으로 역산했습니다.',central.status['휴면 8개사']!=='확인'];
+ if(id==='dorm'){
+   const dates=codes(s),n=dates.filter(t=>central.dormOfficial?.includes(t)).length;
+   const title=n===dates.length?'여신금융협회 공시 · 8개사 합산':n?'협회 공시 및 보도 인용 · 참고용':'언론 보도 인용 · 참고용';
+   return [title,n?DURL:references('dorm',last(dates))[0]?.[1]||DURL,'BC 포함 전업 8개사 · 분기별 수치와 근거는 아래 표 참조',central.status['휴면 8개사']!=='확인'];
+ }
  if(s.f==='Q'){
    const name=id.includes('국민')?'KB국민카드':'하나카드';
    return [name+' · 휴면 신용카드 수 및 비중',s.url,'분기 말 기준 · '+(s.unit==='%'?'전체 신용카드 중 휴면 비중':name==='하나카드'?'장 → 만 장':'천 장 → 만 장'),central.status[name]!=='확인'];
@@ -92,23 +117,43 @@ let ids=[moneyCode],comparing=false,mode='raw',years=1,begin='',end='',active=[]
 const groupList=()=>sections[topic][kind]?.filter(g=>!g.org||g.org===org)||[];
 const currentGroup=()=>groupList().find(g=>g.name===groupName)||groupList()[0];
 const items=()=>currentGroup()?.rows||[];
-const kinds=()=>['overview','sum','count','average','issued','mix','half','dorm'].filter(k=>sections[topic][k]?.length);
+const kinds=()=>['overview','sum','count','average','issued','mix','half','dorm','dormRate','dormTotal'].filter(k=>sections[topic][k]?.length);
+let creditTopic=0;
 function resetGroup(wanted){
  groupName=wanted;
  const g=currentGroup();
  if(!g)return;
- groupName=g.name;ids=[g.rows[0][0]];mode='raw';comparing=false;begin=end='';
+ groupName=g.name;mode='raw';comparing=false;begin=end='';
+ const match=topic===1&&(/^(카드 종류별|협회 · 신용 \/ 체크|협회 · (발급 장수|결제금액) 구성)/.test(g.name))||topic===2;
+ ids=match&&g.peers.length?g.peers[0].slice(0,2):[g.rows[0][0]];
  if(!years)years=-1;
  render();
 }
 function pickTopic(i){
  if(!Object.keys(sections[i]).length)return;
- topic=i;org='00';kind=kinds()[0];years=[1,5,3,3,3][i];resetGroup('');
+ if(i===0||i===3)creditTopic=i;
+ topic=i;org='00';kind=kinds()[0];years=[1,5,3,3,3][i];
+ resetGroup(i===1?'카드 종류별':'');
+}
+function changeFrequency(next){
+ if(next===topic||![0,3].includes(next)||![0,3].includes(topic)||!sections[next][kind])return;
+ topic=creditTopic=next;
+ ids=ids.map(id=>id.replace(/^[MQ]_/,next===0?'M_':'Q_'));
+ if(years===0)years=next===0?1:3;
+ begin=end='';comparing=false;
+ render();
 }
 function changeKind(k){
- const wanted=currentGroup()?.name;
+ if(kind===k)return;
+ const wanted=currentGroup()?.name||'';
  kind=k;
- resetGroup(wanted);
+ const choices=groupList();
+ if(topic===1&&k==='half')return resetGroup('');
+ if(topic===1&&k==='issued'&&!choices.some(g=>g.name===wanted))return resetGroup('협회 · 신용 / 체크');
+ if(topic===1&&(wanted.startsWith('카드 종류별')||wanted==='협회 · 신용 / 체크'||wanted==='금감원 · 상반기 참고 자료')){
+   return resetGroup(k==='mix'?'카드 종류별 · 이용금액':'카드 종류별');
+ }
+ resetGroup(choices.find(g=>g.name===wanted)?.name||(topic===1&&k==='mix'?'카드 종류별 · 이용금액':''));
 }
 function changeGroup(n){resetGroup(groupList()[n].name)}
 function changeOrg(o){
@@ -147,15 +192,27 @@ function button(action,name,on,disable=false){
  return '<button onclick="'+action+'" aria-pressed="'+on+'" '+(disable?'disabled':'')+'>'+esc(name)+'</button>';
 }
 function choosePanel(){
- const shortNames=['월별','연간 실적','휴면카드','분기별','전자지급'];
- html('topics',[0,3,1,4,2].map(i=>button('pickTopic('+i+')',innerWidth<650?shortNames[i]:topicNames[i],i===topic,!indicatorGroups[i][1].length)).join(''));
- const scope=currentGroup();
- show('filters',topic!==2);
- html('categories',kinds().map(k=>button("changeKind('"+k+"')",measureNames[k]||'주요 지표',k===kind)).join(''));
- html('breakdown',opts(groupList().map((g,i)=>[i,g.name]),groupList().indexOf(scope)));
+ const credit=topic===0||topic===3,scope=currentGroup();
+ const tabs=[[creditTopic,'신용카드'],[1,'연간 실적'],[4,'전자지급서비스'],[2,'휴면카드']];
+ html('topics',tabs.map(([i,n])=>button('pickTopic('+i+')',n,i===topic,!indicatorGroups[i][1].length)).join(''));
+ const caption=name=>'<span>'+esc(name)+'</span>';
+ show('frequency',credit);
+ html('frequency',credit?caption('조회 주기')+[[0,'월별'],[3,'분기별']].map(([i,n])=>button('changeFrequency('+i+')',n,i===topic,!sections[i][kind])).join('')+'<button class="shortcut" onclick="pickTopic(1)">신용·체크 연간 비교 ↗</button>':'');
+ html('categories',caption('지표')+kinds().map(k=>button("changeKind('"+k+"')",k==='dormTotal'&&!central.dormOfficial?.includes(latest(db.dorm))?'8개사 합계 · 참고용':measureNames[k]||'주요 지표',k===kind)).join(''));
+ const lanes=new Map();
+ groupList().forEach((g,i)=>{
+   const name=g.name.startsWith('협회 · ')?'여신금융협회':topic===1?'한국은행':'세부 분류';
+   if(!lanes.has(name))lanes.set(name,[]);
+   const label=g.name.replace(/^협회 · /,'').replace(/^신용카드 · /,'').replace('개인 · 이용 유형','개인 이용 유형').replace('신용 / 체크','신용·체크');
+   lanes.get(name).push(button('changeGroup('+i+')',label,g===scope));
+ });
  show('breakdown',groupList().length>1);
+ html('breakdown',Array.from(lanes,([name,rows])=>'<div class="choices" role="group" aria-label="'+name+'">'+caption(name)+rows.join('')+'</div>').join(''));
  show('institution',!!scope.org);
- $('institution').value=org;
+ html('institution',scope.org?caption('금융기관')+['00','10','20'].map(k=>button("changeOrg('"+k+"')",orgNames[k],org===k)).join(''):'');
+ show('basis',topic===2);
+ $('basis').className=kind==='dormTotal'?'report':'';
+ if(topic===2)txt('basis',kind==='dormTotal'?dormSummary(): '카드사 공식 공시 · 분기 말 기준 1년 이상 사용하지 않은 신용카드입니다.');
  const candidates=scope.peers.find(p=>p.includes(ids[0]))||scope.peers[0]||[];
  show('compare',candidates.length>=2);
  const names=candidates.map(id=>items().find(row=>row[0]===id)?.[1]);
@@ -204,27 +261,36 @@ function createRows(){
  html('period',(f==='A'?[3,5,10,-1,0]:[1,3,5,-1,0]).map(n=>button('setPeriod('+n+')',n===-1?'전체':n===0?'직접 설정':n+'년',years===n)).join(''));
  show('range',years===0);
  if(!years)html('range','<select aria-label="시작 기간" onchange="setBounds(\'begin\',this.value)">'+opts(options,begin)+'</select> ~ <select aria-label="종료 기간" onchange="setBounds(\'end\',this.value)">'+opts(options,end)+'</select>');
- title=active.map(s=>s.name).join(' · ')+(ids.length===2?' 비교':' 추이');
+ const cardTypes=topic===1&&currentGroup().name.startsWith('카드 종류별');
+ const displayName=s=>cardTypes?s.name.replace(/^지급수단별 · /,''):s.name;
+ title=active.map(displayName).join(' · ')+(ids.length===2?' 비교':' 추이');
+ if(cardTypes&&ids.length===2){
+   const metric=kind==='mix'?currentGroup().name.split(' · ')[1]+' 비중':measureNames[kind];
+   title=ids.map(id=>items().find(row=>row[0]===id)[1]).join('·')+' '+metric+' 비교';
+ }
  txt('title',title);
  txt('span',label(begin)+' – '+label(end)+'　·　'+cycles[f]+'　·　단위 '+unit+(ids.length===2?'　·　공통 기간 기준':''));
  const r=last(chartRows.filter(row=>row.v.every(Number.isFinite)));
  const mark=(i,name)=>'<span><i style="background:'+colors[i]+'"></i>'+esc(name)+'</span>';
  const format=(n)=>Number.isFinite(n)?fmt(n,unit==='원'?0:3)+' '+unit:'—';
  let line=r?'<small>'+label(r.t)+'</small>':'<small>이 기간에는 계산할 수 있는 값이 없습니다.</small>';
- if(r)line+=combined?mark(0,modeLabels[mode]+'　'+format(r.v[0])):active.map((s,i)=>mark(i,(ids.length===2?(i?'B · ':'A · '):'')+s.name+'　'+format(r.v[i]))).join('');
+ if(r)line+=combined?mark(0,modeLabels[mode]+'　'+format(r.v[0])):active.map((s,i)=>mark(i,(ids.length===2?(i?'B · ':'A · '):'')+displayName(s)+'　'+format(r.v[i]))).join('');
  html('legends',line);
  $('png').disabled=!r;
 }
 function fillSources(){
  html('sources',ids.map((id,i)=>{
    const [name,url,note,stale]=sourceNote(id);
-   const t=last(codes(db[id]).filter(t=>t>=begin&&t<=end));
-   const recent=id==='dorm'&&t&&refsByQuarter[t]!=null?' · '+link(dormRefs[refsByQuarter[t]][1],label(t)+' 인용 원문 ↗'):'';
+   const recent=id==='dorm'?' · '+link(DURL,'협회 공시 조회 ↗'):'';
    return '<p><b>'+(ids.length===2?(i?'B ':'A '):'')+'출처　</b>'+link(url,name+' ↗')+'　'+esc(note)+recent+(stale?'　<span style="color:#915515">수집 실패 · 기존 값 유지</span>':'')+'</p>'
  }).join('')+(mode==='raw'?'':'<p>계산　'+esc(modesInfo[mode])+(mode==='share'?' · 합계 출처 '+esc(db[currentGroup().rows[0][0]].src):'')+'</p>'));
  const head=['기준 기간',...active.map(s=>s.name+' ('+s.unit+')')];
  if(mode!=='raw')head.push(...chartRows[0].v.map((v,i)=>(chartRows[0].v.length===2?(i?'B ':'A '):'')+modeLabels[mode]+' ('+unit+')'));
  const values=chartRows.map(r=>[label(r.t),...r.raw,...(mode==='raw'?[]:r.v)]);
+ if(ids[0]==='dorm'){
+   head.push('자료 근거');
+   chartRows.forEach((r,i)=>values[i].push(dormBasis(r.t)));
+ }
  const rowRefs=chartRows.map(r=>[...new Map(ids.flatMap(id=>references(id,r.t)).map(([name,url])=>[url,name])).entries()]);
  html('table','<table><thead><tr>'+[...head,'원문'].map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+values.map((cells,i)=>'<tr>'+cells.map(x=>'<td>'+(typeof x==='string'?esc(x):fmt(x,5))+'</td>').join('')+'<td>'+(rowRefs[i].map(([url,name])=>link(url,name)).join(' · ')||'—')+'</td></tr>').reverse().join('')+'</tbody></table>');
  return [head,...values];

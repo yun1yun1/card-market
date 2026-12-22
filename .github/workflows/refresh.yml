@@ -97,7 +97,7 @@ jobs:
               };
               const [html,data]=await Promise.all([read('./'),read('latest.json')]);
               const parsed=JSON.parse(data);
-              if(!html.includes('id="categories"')||!['M','Q','A','B','P'].every(k=>Object.keys(parsed.payments?.[k]||{}).length)||!parsed.at||!html.includes('const central='+data+';')||!html.includes('startLiveUpdates();')||!html.includes('id="historyButton"')||!html.includes('id="png"')||!html.includes('지급결제 통계')||!parsed.history?.length||!html.includes('id="topics"'))throw Error('Unexpected content');
+              if(!html.includes('id="frequency"')||!html.includes('id="basis"')||html.includes('<select id="breakdown"')||!Array.isArray(parsed.dormOfficial)||!html.includes('id="categories"')||!['M','Q','A','B','P'].every(k=>Object.keys(parsed.payments?.[k]||{}).length)||!parsed.at||!html.includes('const central='+data+';')||!html.includes('startLiveUpdates();')||!html.includes('id="historyButton"')||!html.includes('id="png"')||!html.includes('지급결제 통계')||!parsed.history?.length||!html.includes('id="topics"'))throw Error('Unexpected content');
               console.log('PUBLIC_OK',base.href,parsed.at);
               break;
             }catch(err){

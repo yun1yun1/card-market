@@ -25,7 +25,8 @@ for(const [group,lines] of Object.entries(payments)){
    for(const [t,n] of Object.entries(credit?r:r.data))assert(/^\d{4}(-\d{2}|Q[1-4])?$/.test(t)&&Number.isFinite(n));
  }
 }
-const d={payments,annual:raw.annual,quarters:pick(raw.quarters,quarterly),extra,at:raw.at,
+const dormOfficial=(raw.dormOfficial||[]).filter(t=>/^20[0-9]{2}Q[1-4]$/.test(t)&&Number.isFinite(raw.quarters.dorm[t]));
+const d={payments,dormOfficial,annual:raw.annual,quarters:pick(raw.quarters,quarterly),extra,at:raw.at,
        status:pick(raw.status,labels),success:pick(raw.success,labels),preview:!!raw.preview};
 assert.equal(Object.keys(d.quarters).length,quarterly.length);
 const history=JSON.parse(readFileSync('data/history.json','utf8'));
@@ -39,7 +40,7 @@ const html=read('market.tpl')
  .replace('<!--OVERVIEW-->',()=>overview(d))
  .replace('/*SNAPSHOT*/',()=>json)
  .replace('/*LOGIC*/',()=>['dimensions.js','market.js','chart.js','web-client.js'].map(read).join('\n'));
-for(const token of ['id="topics"','id="categories"','id="historyButton"','id="png"','id="mode"','지급결제 통계','const central='+json+';','startLiveUpdates();'])assert(html.includes(token));
+for(const token of ['id="frequency"','id="basis"','id="topics"','id="categories"','id="historyButton"','id="png"','id="mode"','지급결제 통계','const central='+json+';','startLiveUpdates();'])assert(html.includes(token));
 assert(!/github\.com\/|ECOS_KEY|SNAPSHOT|<iframe|<script\s|자료 관리|통계 찾기|저장한 조회|신용·체크 결제 구성/.test(html));
 new Script(html.split('<script>')[1].split('</script>')[0]);
 mkdirSync('_site',{recursive:true});

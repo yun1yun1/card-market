@@ -5,7 +5,7 @@ const definitions=[
 function values(d,id){
  if(typeof id==='number')return d.extra['e601Y003_M_'+id+'~00']?.data;
  if(id==='annual')return d.annual;
- if(id==='dorm')return d.quarters.dorm;
+ if(id==='dorm')return [d.quarters.dorm,d.dormOfficial||[]];
  return [d.quarters['d_'+id+'수'],d.quarters['d_'+id+'비중']];
 }
 // A check can succeed without changing any period or value.

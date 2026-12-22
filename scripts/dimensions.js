@@ -1,5 +1,5 @@
 // Each group identifies peers, their common basis and any disjoint two-part split.
-const measureNames={sum:'이용금액',count:'이용건수',average:'건당 금액',issued:'발급 장수',mix:'비중',half:'상반기'};
+const measureNames={sum:'이용금액',count:'이용건수',average:'건당 금액',issued:'발급 장수',mix:'비중',half:'상반기',dorm:'휴면 장수',dormRate:'휴면 비중',dormTotal:'전업 8개사 합계'};
 const topicNames=['월별 신용카드','연간 실적','휴면카드','분기별 신용카드','전자지급서비스'];
 const orgNames={'00':'전체','10':'은행계','20':'비은행계'};
 const datasetLabels={A:'ECOS 신용카드 연간',M:'ECOS 신용카드 월별 상세',Q:'ECOS 신용카드 분기별',B:'ECOS 지급수단별 연간',P:'ECOS 전자지급서비스'};
@@ -138,7 +138,11 @@ function catalog(){
    bankGroup(i,f);
  }
  paymentGroups('B');paymentGroups('P');association();
- register(2,'dorm','휴면카드',[['dorm','전업 8개사'],['d_국민수','KB국민 장수'],['d_국민비중','KB국민 비중'],['d_하나수','하나 장수'],['d_하나비중','하나 비중']],[['d_국민수','d_하나수'],['d_국민비중','d_하나비중']]);
+ for(const [type,suffix] of [['dorm','수'],['dormRate','비중']]){
+   const pairs=[['d_국민'+suffix,'KB국민카드'],['d_하나'+suffix,'하나카드']];
+   register(2,type,'카드사 공시',pairs,[pairs.map(row=>row[0])]);
+ }
+ register(2,'dormTotal','전업 8개사',[['dorm','전업 8개사 합계']]);
  const main=[[moneyCode,'이용금액'],[countCode,'이용건수'],['meanPay','건당 이용금액'],[issuedCode,'발급 장수']];
  register(0,'overview','주요 지표',db.M_00_sum0?['sum','count','average','issued'].map(m=>['M_00_'+m+'0',measureNames[m]]):main);
  register(3,'overview','주요 지표',['sum','count','average','issued'].map(m=>['Q_00_'+m+'0',measureNames[m]]));

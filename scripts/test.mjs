@@ -118,3 +118,35 @@ test('모든 비교 조합에서 같은 단위와 공통 관측 기간을 확인
    }
  }
 `));
+test('신용카드 주기를 바꿀 때 비교와 기관 유지, 연간 첫 화면에 신용·체크 표시',()=>checkMarket(`
+ render=()=>{};
+ pickTopic(0);changeKind('sum');changeOrg('20');toggleCompare();setMode('share');
+ changeFrequency(3);
+ assert.equal(ids.join(','),'Q_20_sum1,Q_20_sum2');assert.equal(mode,'share');
+ changeFrequency(0);assert.equal(ids.join(','),'M_20_sum1,M_20_sum2');
+ pickTopic(1);assert.equal(ids.join(','),'B_E1000_sum,B_E3000_sum');
+ changeKind('count');assert.equal(ids.join(','),'B_E1000_count,B_E3000_count');
+ changeKind('issued');assert.equal(ids.join(','),'ic,id');
+ changeKind('mix');assert.equal(ids.join(','),'B_E1000_sumrate,B_E3000_sumrate');
+ pickTopic(2);assert.equal(ids.join(','),'d_국민수,d_하나수');
+ changeKind('dormRate');assert.equal(ids.join(','),'d_국민비중,d_하나비중');
+ changeKind('dormTotal');assert.equal(ids.join(','),'dorm');
+`));
+test('8개사 합계에 보도·역산·공시를 분기별로 구분',()=>checkMarket(`
+ central.dormOfficial=[];
+ assert.match(dormBasis('2025Q2'),/역산/);
+ assert.equal(references('dorm','2024Q3').length,2);
+ assert.match(dormBasis('2026Q3'),/언론/);
+ central.dormOfficial=['2026Q3'];
+ assert.equal(references('dorm','2026Q3')[0][1],DURL);
+ assert.equal(dormBasis('2026Q3'),'협회 공시 직접 합산');
+ assert.match(dormBasis('2025Q2'),/역산/);
+`));
+test('협회 표를 확인한 분기만 공시로 표시하고 재접속 실패 시 근거 유지',async()=>{
+ const d=structuredClone(data);delete d.dormOfficial;
+ const page='휴면 천매 비중'+table([['비중',...[1,2,3,4].map(q=>'2099년 '+q+'/4')],...['국민','하나','신한','우리','비씨','현대','롯데','삼성'].map(b=>[b,2000,10,2000,10,2000,10,'',''])]);
+ const run=html=>collect(d,[],'2026-12-22 15:00','',async()=>html,()=>{});
+ await run(page);assert.deepEqual(d.dormOfficial,['2099Q1','2099Q2','2099Q3']);
+ await run('');assert.deepEqual(d.dormOfficial,['2099Q1','2099Q2','2099Q3']);
+ assert.equal(d.status['휴면 8개사'],'기존 값 유지');
+});
