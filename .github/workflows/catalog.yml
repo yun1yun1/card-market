@@ -17,3 +17,31 @@ jobs:
       - run: node scripts/catalog.mjs
         env:
           ECOS_KEY: ${{ secrets.ECOS_KEY }}
+      - name: Verify actual period coverage, card types and combinations
+        env:
+          ECOS_KEY: ${{ secrets.ECOS_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          const key=process.env.ECOS_KEY;
+          async function read(m,p) {
+           try {
+             const r=await fetch('https://ecos.bok.or.kr/api/'+m+'/'+key+'/json/kr/1/10000/'+p,{redirect:'error',signal:AbortSignal.timeout(20000)});
+             const payload=await r.json();
+             const obj=payload[m];
+             const rows=obj?.row||[];
+             console.log('CHECK',m,p,obj?.list_total_count,rows.length,payload.RESULT?.CODE,rows.at(-1)?.TIME);
+             return rows;
+           }catch{return []}
+          }
+          const all=await read('StatisticTableList','');
+          for(const t of all)if(/모바일금융|이용행태|7\.7\.|지급수단|전자결제/.test(t.STAT_NAME))console.log('FIND',t.STAT_CODE,t.STAT_NAME);
+          for(const code of ['602Y002','603Y010','602Y001']) {
+            const rows=await read('StatisticItemList',code+'/');
+            for(const r of rows)if(/카드|가맹점|건수|금액/.test(r.ITEM_NAME))console.log('BIS',code,r.ITEM_CODE,r.ITEM_NAME,r.CYCLE,r.UNIT_NAME,r.END_TIME);
+          }
+          for(const p of ['601Y003/A/2002/2025/','601Y003/M/201601/202609/','601Y003/A/2007/2025/*/00/','601Y003/Q/2016Q1/2026Q3/','601Y002/M/202308/202308/','621Y007/A/2023/2023/','633Y002/Q/2026Q3/2026Q3/','633Y004/Q/2026Q3/2026Q3/']){
+            const rows=await read('StatisticSearch',p);
+            console.log('BATCH',p,new Set(rows.map(x=>x.TIME)).size,new Set(rows.map(x=>[x.ITEM_CODE1,x.ITEM_CODE2].join('/'))).size);
+            for(const r of rows.slice(0,p.startsWith('601Y003')?1:6))console.log('ENTRY',p,r.ITEM_CODE1,r.ITEM_CODE2,r.ITEM_CODE3,r.UNIT_NAME,r.DATA_VALUE);
+          }
+          JS
