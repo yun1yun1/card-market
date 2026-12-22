@@ -150,3 +150,22 @@ test('협회 표를 확인한 분기만 공시로 표시하고 재접속 실패 
  await run('');assert.deepEqual(d.dormOfficial,['2099Q1','2099Q2','2099Q3']);
  assert.equal(d.status['휴면 8개사'],'기존 값 유지');
 });
+test('8개사 합계에서만 해당 기간의 출처 주의사항을 그래프에 표시',()=>checkMarket(`
+ central.dormOfficial=[];
+ delete db.dorm.data['2026Q1'];
+ const rows=['2024Q3','2025Q2','2026Q1','2026Q2'].map(t=>({t,v:[db.dorm.data[t]??null]}));
+ ids=['d_국민수'];assert.equal(dormAnnotations(rows).marks.length,0);
+ ids=['dorm'];
+ const notes=dormAnnotations(rows);
+ assert.equal(notes.marks.length,3);
+ for(const width of [300,550,1120]){
+   const svg=drawDormNotes(notes,rows,width,i=>width*(i+.5)/4,()=>140,96,270);
+   for(const label of ['원표 대조 전','1만 장 차이','역산','미수록','#bf202c'])assert(svg.includes(label));
+   assert.equal(svg.match(/<circle/g).length,2);
+ }
+ assert.equal(dormAnnotations(rows.slice(2)).marks.length,1);
+ central.dormOfficial=['2024Q3','2025Q2','2026Q2'];
+ db.dorm.data['2026Q1']=1;central.dormOfficial.push('2026Q1');
+ assert.equal(dormAnnotations(rows).marks.length,0);
+ assert.equal(dormAnnotations(rows).heading,'');
+`));

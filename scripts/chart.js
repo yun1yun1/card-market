@@ -1,12 +1,50 @@
+const warningRed='#bf202c';
+function dormAnnotations(rows){
+ if(ids[0]!=='dorm')return {heading:'',marks:[]};
+ const marks=[];
+ let reports=false;
+ rows.forEach(({t},i)=>{
+   const basis=dormBasis(t);
+   if(basis!=='협회 공시 직접 합산'&&basis!=='미수록')reports=true;
+   const note=basis.startsWith('보도별')?'1만 장 차이':basis.includes('역산')?'증가분 역산':basis==='미수록'?'미수록':'';
+   if(note)marks.push({i,t,note});
+ });
+ return {heading:reports?'언론 보도 인용 · 협회 원표 대조 전':'',marks};
+}
+function drawDormNotes(notes,rows,w,xx,yy,top,bottom){
+ if(!notes.heading&&!notes.marks.length)return '';
+ const compact=w<760,mid=w/2;
+ let svg='<g data-dorm-notes="true" fill="'+warningRed+'" text-anchor="middle" font-size="'+(compact?11:13)+'" font-weight="600">';
+ if(notes.heading)svg+='<text x="'+mid+'" y="17">'+esc(notes.heading)+'</text>';
+ const count=notes.marks.length,gap=Math.min(compact?78:165,w/count);
+ let previous=-gap/2;
+ notes.marks.forEach(({i,t,note},j)=>{
+   const x=xx(i),value=rows[i].v[0],y=Number.isFinite(value)?yy(value):bottom;
+   const tx=Math.max(previous+gap,Math.min(w-gap*(count-j-.5),x));
+   previous=tx;
+   const date=compact?t.replace('Q',' Q'):label(t);
+   const yText=top-31;
+   svg+='<g data-quarter="'+t+'"><title>'+esc(label(t)+' · '+dormBasis(t))+'</title>'+
+     '<text x="'+tx+'" y="'+(compact?yText-14:yText)+'">'+date+(compact?'':' · '+note)+'</text>'+
+     (compact?'<text x="'+tx+'" y="'+yText+'">'+note+'</text>':'')+
+     '<path d="M'+tx+' '+(yText+6)+' L'+x+' '+(top-5)+' V'+(y-6)+'" fill="none" stroke="'+warningRed+'" stroke-width="1.3" stroke-dasharray="4 3" opacity=".76"/>';
+   if(Number.isFinite(value))svg+='<circle cx="'+x+'" cy="'+y+'" r="5.3" fill="white" stroke="'+warningRed+'" stroke-width="2.5"/>';
+   else svg+='<path d="M'+(x-5)+' '+(bottom-6)+' h10" stroke="'+warningRed+'" stroke-width="2.5"/>';
+   svg+='</g>';
+ });
+ return svg+'</g>';
+}
 const colors=['#007d70','#5266be'];
 function plot(target){
  let sv=target||$('plot'),w=target?1120:Math.max(250,$('chart').clientWidth),h=target?398:w<550?230:278,rows=chartRows,values=rows.flatMap(r=>r.v.filter(Number.isFinite));show('tip',false);
+ const notes=dormAnnotations(rows),extra=(notes.heading?24:0)+(notes.marks.length?(w<760?52:35):0);
+ h+=extra;
  sv.setAttribute('viewBox','0 0 '+w+' '+h);sv.setAttribute('height',h);sv.setAttribute('aria-label',$('title').textContent+' · '+unit);sv.onmousemove=null;sv.onclick=null;
- if(!values.length){sv.innerHTML='<text x="50%" y="45%" text-anchor="middle" fill="#738598">기간 또는 계산 방식을 변경하세요.</text>';return}
+ if(!values.length){sv.innerHTML='<text x="50%" y="60%" text-anchor="middle" fill="#738598">기간 또는 계산 방식을 변경하세요.</text>'+drawDormNotes(notes,rows,w,i=>w*(i+.5)/rows.length,()=>0,20+extra,extra+60);return}
  let low=Math.min(...values),high=Math.max(...values),span=high-low||Math.abs(high)*.1||2;
  let base=Math.pow(10,Math.floor(Math.log10(span/4))),tick=[1,1.5,2,2.5,3,4,5,6,8,10].map(x=>x*base).find(x=>x>=span/4)||base*10;
  let min=Math.floor((low-span*.08)/tick)*tick,max=Math.ceil((high+span*.08)/tick)*tick;
- let left=Math.max(46,Math.max(fmt(min).length,fmt(max).length)*7.2+15),right=w-32,top=20,bottom=h-33;
+ let left=Math.max(46,Math.max(fmt(min).length,fmt(max).length)*7.2+15),right=w-32,top=20+extra,bottom=h-33;
  const xx=i=>rows.length===1?(left+right)/2:left+(right-left)*i/(rows.length-1),yy=v=>top+(max-v)/(max-min)*(bottom-top);
  let out='<defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#009884" stop-opacity=".14"/><stop offset="100%" stop-color="#009884" stop-opacity=".01"/></linearGradient></defs><g font-size="12" fill="#657788">';
  for(let n=0;n<12;n++){let v=min+tick*n;if(v>max+tick*.01)break;let y=yy(v);out+='<path d="M'+left+' '+y+' H'+right+'" stroke="'+(Math.abs(v)<tick*.01?'#bbcbd4':'#e7edf1')+'"/><text x="'+(left-11)+'" y="'+(y+4)+'" text-anchor="end">'+fmt(round(v),6)+'</text>'}
@@ -17,10 +55,10 @@ function plot(target){
  out+='<path d="'+path+'" stroke="'+colors[idx]+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>';
  seg.forEach(([x,y],i)=>{if(rows.length<24||i===seg.length-1||i===0)out+='<circle cx="'+x+'" cy="'+y+'" r="4.4" stroke="white" stroke-width="1.8" fill="'+colors[idx]+'"/>'});seg=[]}
  rows.forEach((r,i)=>{let v=r.v[idx];if(v==null)draw();else seg.push([xx(i),yy(v)])});draw()});
- sv.innerHTML=out+'</g><path id="pointer" stroke="#8296aa" stroke-dasharray="3 3"/>';
+ sv.innerHTML=out+'</g>'+drawDormNotes(notes,rows,w,xx,yy,top,bottom)+'<path id="pointer" stroke="#8296aa" stroke-dasharray="3 3"/>';
  if(target)return;
  function hover(ev){let x=ev.clientX-sv.getBoundingClientRect().left,i=Math.max(0,Math.min(rows.length-1,Math.round((x-left)/(right-left)*(rows.length-1)))),r=rows[i];
- $('pointer').setAttribute('d','M'+xx(i)+' '+top+' V'+bottom);html('tip','<b>'+label(r.t)+'</b>'+(ids[0]==='dorm'?'<div>'+esc(dormBasis(r.t))+'</div>':'')+r.v.map((v,k)=>'<div>'+esc(r.v.length===1&&active.length===2?modeLabels[mode]:active[k].name)+'　'+fmt(v,5)+' '+esc(v==null?'':unit)+'</div>').join(''));show('tip');$('tip').style.left=Math.max(0,xx(i)+15+$('tip').offsetWidth>w?xx(i)-15-$('tip').offsetWidth:xx(i)+15)+'px';$('tip').style.top='30px'}
+ $('pointer').setAttribute('d','M'+xx(i)+' '+top+' V'+bottom);html('tip','<b>'+label(r.t)+'</b>'+(ids[0]==='dorm'?'<div style="color:'+(dormBasis(r.t)==='협회 공시 직접 합산'?'inherit':'#ffb1b6')+'">'+esc(dormBasis(r.t))+'</div>':'')+r.v.map((v,k)=>'<div>'+esc(r.v.length===1&&active.length===2?modeLabels[mode]:active[k].name)+'　'+fmt(v,5)+' '+esc(v==null?'':unit)+'</div>').join(''));show('tip');$('tip').style.left=Math.max(0,xx(i)+15+$('tip').offsetWidth>w?xx(i)-15-$('tip').offsetWidth:xx(i)+15)+'px';$('tip').style.top='30px'}
  sv.onmousemove=sv.onclick=hover;sv.onmouseleave=()=>{show('tip',false);if($('pointer'))$('pointer').setAttribute('d','')}
 }
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -76,15 +114,20 @@ function chartImage(){
  const text=(x,y,size,value,weight=400,color='#172d41')=>'<text x="'+x+'" y="'+y+'" fill="'+color+'" font-size="'+size+'" font-weight="'+weight+'">'+esc(value)+'</text>';
  const summary=ids.map((id,i)=>text(46,605+i*27,15,(ids.length===1?'출처':i?'B 출처':'A 출처')+'   '+sourceNote(id)[0]+(db[id].code||db[id].f==='M'?'  ·  '+sourceNote(id)[2].split(' · ').slice(0,2).join(' · '):'')+(sourceNote(id)[3]?'  ·  기존 값 유지':''),400,'#4c6576')).join('');
  const legend=active.map((s,i)=>'<circle cx="'+(52+475*i)+'" cy="132" r="5" fill="'+(chartRows[0].v.length===1?colors[0]:colors[i])+'"/>'+text(66+475*i,138,17,(active.length===1?'':i?'B  ':'A  ')+s.name,500)).join('');
- const source='지급결제 통계    /    '+central.at+' KST 수집 시도'+(ids[0]==='dorm'?'    /    '+[...new Set(chartRows.map(r=>dormBasis(r.t)))].join(' · '):'');
- const content='<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1400" viewBox="0 0 1200 700" font-family="Malgun Gothic,Apple SD Gothic Neo,Noto Sans CJK KR,sans-serif"><rect width="1200" height="700" fill="white"/>'+
+ const source='지급결제 통계    /    '+central.at+' KST 수집 시도';
+ const details=ids[0]==='dorm'?dormDetails():[];
+ const offset=Number(svg.getAttribute('height'))-398;
+ const foot=details.length?[details[0],details.slice(1).join(' ')].filter(Boolean):[];
+ const height=700+offset+(foot.length?25:0);
+ const warnings=foot.map((line,i)=>text(46,633+i*24,15,line,600,$('basis').className==='report'?warningRed:'#4c6576')).join('');
+ const content='<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="'+height*2+'" viewBox="0 0 1200 '+height+'" font-family="Malgun Gothic,Apple SD Gothic Neo,Noto Sans CJK KR,sans-serif"><rect width="1200" height="100%" fill="white"/>'+
    text(46,56,30,title,700)+text(46,93,18,label(begin)+' – '+label(end)+'    ·    '+modeLabels[mode]+'    ·    '+unit,500,'#007367')+legend+
-   '<g transform="translate(40 155)">'+svg.innerHTML+'</g><path d="M46 572H1154" stroke="#dae3e8"/>'+summary+text(46,676,14,source,400,'#546b7e')+'</svg>';
+   '<g transform="translate(40 155)">'+svg.innerHTML+'</g><g transform="translate(0 '+offset+')"><path d="M46 572H1154" stroke="#dae3e8"/>'+summary+warnings+text(46,height-offset-24,14,source,400,'#546b7e')+'</g></svg>';
  return new Promise((resolve,reject)=>{
    const img=new Image();
    img.onerror=()=>reject(Error('image'));
    img.onload=()=>{
-     try{const canvas=document.createElement('canvas');canvas.width=2400;canvas.height=1400;
+     try{const canvas=document.createElement('canvas');canvas.width=2400;canvas.height=height*2;
      canvas.getContext('2d').drawImage(img,0,0);
      canvas.toBlob(blob=>blob?resolve(blob):reject(Error('png')),'image/png')}catch(e){reject(e)}
    };

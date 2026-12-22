@@ -100,7 +100,7 @@ header{row-gap:9px}
 .choices button:hover{border-color:#90a5af}
 .choices .shortcut{color:var(--teal);margin-left:auto}
 #basis{margin:0 0 12px;color:#455f70;font-size:13px;word-break:keep-all}
-#basis.report{color:#80500e;border-left:3px solid #d4a451;padding-left:10px}
+#basis.report{color:#bf202c;font-weight:600;border-left:3px solid #bf202c;padding-left:10px}
 #metrics[data-topic] button{min-width:0}
 #metrics .metric{word-break:keep-all}
 #pickHelp{color:var(--teal)}

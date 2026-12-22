@@ -62,7 +62,7 @@ function dormBasis(t){
  if(t==='2024Q3')return '보도별 차이 · 대한경제 1,535만 장, 동아일보 1,536만 장';
  return refsByQuarter[t]!=null?'언론 보도 인용':'출처 확인 필요';
 }
-function dormSummary(){
+function dormDetails(){
  const dates=codes(db.dorm),n=dates.filter(t=>central.dormOfficial?.includes(t)).length;
  const details=[];
  if(n<dates.length)details.push(n?'협회 공시와 보도 인용이 섞인 참고 자료입니다.':'여신금융협회 자료를 인용한 보도입니다. 협회 원표와 대조하지 못했습니다.');
@@ -70,7 +70,10 @@ function dormSummary(){
  if(dormBasis('2024Q3').startsWith('보도별'))details.push('2024년 3분기는 보도별로 1만 장 차이가 있습니다.');
  if(dormBasis('2025Q2').includes('역산'))details.push('2025년 2분기는 전년 대비 증가분으로 역산했습니다.');
  if(!Number.isFinite(db.dorm.data['2026Q1']))details.push('2026년 1분기는 미수록입니다.');
- return details.join(' ');
+ return details;
+}
+function dormSummary(){
+ return dormDetails().join(' ');
 }
 function references(id,t){
  const s=db[id];
@@ -211,7 +214,7 @@ function choosePanel(){
  show('institution',!!scope.org);
  html('institution',scope.org?caption('금융기관')+['00','10','20'].map(k=>button("changeOrg('"+k+"')",orgNames[k],org===k)).join(''):'');
  show('basis',topic===2);
- $('basis').className=kind==='dormTotal'?'report':'';
+ $('basis').className=kind==='dormTotal'&&(dormDetails().length>1||codes(db.dorm).some(t=>!central.dormOfficial?.includes(t)))?'report':'';
  if(topic===2)txt('basis',kind==='dormTotal'?dormSummary(): '카드사 공식 공시 · 분기 말 기준 1년 이상 사용하지 않은 신용카드입니다.');
  const candidates=scope.peers.find(p=>p.includes(ids[0]))||scope.peers[0]||[];
  show('compare',candidates.length>=2);
