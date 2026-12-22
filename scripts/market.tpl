@@ -21,6 +21,10 @@
 <div id="workspace" hidden>
  <div id="network" hidden role="status"></div>
  <div class="bar topline"><nav id="topics" aria-label="통계 구분"></nav><button id="compare" onclick="toggleCompare()"></button></div>
+ <div class="bar filters" id="filters">
+  <div id="categories" aria-label="지표 유형"></div>
+  <div class="line split"><select id="breakdown" aria-label="세부 분류" onchange="changeGroup(+this.value)"></select><select id="institution" aria-label="금융기관 구분" onchange="changeOrg(this.value)"><option value="00">기관 전체</option><option value="10">은행계</option><option value="20">비은행계</option></select></div>
+ </div>
  <div id="pickHelp" hidden></div>
  <div id="metrics" aria-label="지표 선택"></div>
  <section id="panel">

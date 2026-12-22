@@ -37,7 +37,7 @@ async function refresh(manual=false){
    const response=await fetch('./latest.json',{cache:'no-store',credentials:'omit',redirect:'error',signal:request.signal});
    if(!response.ok)throw Error();
    const next=await response.json();
-   if(!next.at||!next.history?.length||!Array.isArray(next.annual)||!next.annual.length||!next.status||!next.extra||!next.success||
+   if(!next.at||!keys(central.payments).every(k=>next.payments?.[k])||!next.history?.length||!Array.isArray(next.annual)||!next.annual.length||!next.status||!next.extra||!next.success||
      !keys(central.quarters).every(k=>next.quarters[k]&&keys(next.quarters[k]).length))throw Error();
    show('network',false);
    if(next.at>central.at){
@@ -55,5 +55,5 @@ function startLiveUpdates(){
  refresh();setInterval(check,15*60*1000);document.addEventListener('visibilitychange',check);
 }
 rebuild();show('workspace');render();show('fallback',false);
-window.addEventListener('resize',()=>plot());
+window.addEventListener('resize',()=>{choosePanel();plot()});
 startLiveUpdates();

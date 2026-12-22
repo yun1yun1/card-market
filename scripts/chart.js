@@ -20,7 +20,7 @@ function plot(target){
  sv.innerHTML=out+'</g><path id="pointer" stroke="#8296aa" stroke-dasharray="3 3"/>';
  if(target)return;
  function hover(ev){let x=ev.clientX-sv.getBoundingClientRect().left,i=Math.max(0,Math.min(rows.length-1,Math.round((x-left)/(right-left)*(rows.length-1)))),r=rows[i];
- $('pointer').setAttribute('d','M'+xx(i)+' '+top+' V'+bottom);html('tip','<b>'+label(r.t)+'</b>'+r.v.map((v,k)=>'<div>'+esc(r.v.length===1&&active.length===2?modeNames[cur.mode]:active[k].name)+'　'+fmt(v,5)+' '+esc(v==null?'':unit)+'</div>').join(''));show('tip');$('tip').style.left=Math.max(0,xx(i)+15+$('tip').offsetWidth>w?xx(i)-15-$('tip').offsetWidth:xx(i)+15)+'px';$('tip').style.top='30px'}
+ $('pointer').setAttribute('d','M'+xx(i)+' '+top+' V'+bottom);html('tip','<b>'+label(r.t)+'</b>'+r.v.map((v,k)=>'<div>'+esc(r.v.length===1&&active.length===2?modeLabels[mode]:active[k].name)+'　'+fmt(v,5)+' '+esc(v==null?'':unit)+'</div>').join(''));show('tip');$('tip').style.left=Math.max(0,xx(i)+15+$('tip').offsetWidth>w?xx(i)-15-$('tip').offsetWidth:xx(i)+15)+'px';$('tip').style.top='30px'}
  sv.onmousemove=sv.onclick=hover;sv.onmouseleave=()=>{show('tip',false);if($('pointer'))$('pointer').setAttribute('d','')}
 }
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -42,7 +42,7 @@ function book(tables){
  names.forEach((n,k)=>{let rows=tables[n];files['xl/worksheets/sheet'+(k+1)+'.xml']='<worksheet xmlns="'+xl+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>'+rows[0].map((v,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+(i===0?22:k===0?31:46)+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows.map((arr,i)=>'<row r="'+(i+1)+'">'+arr.map((v,j)=>v==null?'':'<c r="'+colName(j)+(i+1)+'" '+(Number.isFinite(v)?'t="n"><v>'+v+'</v>':'t="inlineStr"><is><t>'+esc(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'')+'</t></is>')+'</c>').join('')+'</row>').join('')+'</sheetData></worksheet>'});
  return zip(files)
 }
-function fileName(type){return '지급결제통계_'+ids.map(id=>db[id].name).join('_')+'_'+modeLabels[mode].replaceAll('/','_')+'_'+begin+'_'+end+'.'+type}
+function fileName(type){return '지급결제통계_'+ids.map(id=>db[id].name).join('_')+'_'+modeLabels[mode].split('/').join('_')+'_'+begin+'_'+end+'.'+type}
 function marketBook(){
  const meta=[['지표','자료명','산출 및 단위 기준','원문','마지막 수집 시도(KST)']];
  for(const id of ids){
@@ -51,6 +51,10 @@ function marketBook(){
    if(id==='dorm')for(const {t} of chartRows)for(const [source,uri] of references(id,t))meta.push([label(t),source,'전업 8개사 합계',uri,'']);
  }
  meta.push(['계산',modeLabels[mode],modesInfo[mode],'','']);
+ if(mode==='share'){
+   const total=db[currentGroup().rows[0][0]];
+   meta.push(['비중의 분모',total.name,total.src,total.url,'']);
+ }
  const groups={조회결과:fillSources()};
  for(const [name,items] of indicatorGroups){
    const list=items.map(([id])=>id).filter(id=>db[id]);
@@ -59,9 +63,9 @@ function marketBook(){
    groups[name]=[['기준 기간',...list.map(id=>db[id].name+' ('+db[id].unit+')')],...dates.map(t=>[t,...list.map(id=>db[id].data[t]??null)])];
  }
  groups['조회 출처']=meta;
- groups['전체 출처']=[['지표','자료명','산출 및 단위 기준','원문','수집 상태'],...keys(db).map(id=>{
+ groups['전체 출처']=[['지표','자료명','산출 및 단위 기준','원문','수집 상태'],...indicatorGroups.flatMap(([,items])=>items.map(([id])=>id)).map(id=>{
    const [name,url,note,kept]=sourceNote(id);
-   return [db[id].name,name,note,url,kept?'기존 값 유지':id==='half'?'고정 참고 자료':'확인'];
+   return [cycles[db[id].f]+' · '+db[id].name,name,note,url,kept?'기존 값 유지':id==='half'?'고정 참고 자료':'확인'];
  }),...codes(db.dorm).flatMap(t=>references('dorm',t).map(([name,url])=>[label(t),name,'전업 8개사 휴면 장수',url,'']))];
  return book(groups);
 }
@@ -70,7 +74,7 @@ function chartImage(){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
  plot(svg);
  const text=(x,y,size,value,weight=400,color='#172d41')=>'<text x="'+x+'" y="'+y+'" fill="'+color+'" font-size="'+size+'" font-weight="'+weight+'">'+esc(value)+'</text>';
- const summary=ids.map((id,i)=>text(46,605+i*27,15,(ids.length===1?'출처':i?'B 출처':'A 출처')+'   '+sourceNote(id)[0]+(db[id].f==='M'?'  ·  '+sourceNote(id)[2].split(' · ').slice(0,2).join(' · '):'')+(sourceNote(id)[3]?'  ·  기존 값 유지':''),400,'#4c6576')).join('');
+ const summary=ids.map((id,i)=>text(46,605+i*27,15,(ids.length===1?'출처':i?'B 출처':'A 출처')+'   '+sourceNote(id)[0]+(db[id].code||db[id].f==='M'?'  ·  '+sourceNote(id)[2].split(' · ').slice(0,2).join(' · '):'')+(sourceNote(id)[3]?'  ·  기존 값 유지':''),400,'#4c6576')).join('');
  const legend=active.map((s,i)=>'<circle cx="'+(52+475*i)+'" cy="132" r="5" fill="'+(chartRows[0].v.length===1?colors[0]:colors[i])+'"/>'+text(66+475*i,138,17,(active.length===1?'':i?'B  ':'A  ')+s.name,500)).join('');
  const source='지급결제 통계    /    '+central.at+' KST 수집 시도';
  const content='<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1400" viewBox="0 0 1200 700" font-family="Malgun Gothic,Apple SD Gothic Neo,Noto Sans CJK KR,sans-serif"><rect width="1200" height="700" fill="white"/>'+

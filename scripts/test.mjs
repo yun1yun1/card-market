@@ -74,3 +74,47 @@ test('수집 성공 시각과 통계 변경 시각을 구분하며 최근 30회�
  assert.deepEqual(rows[0].changed,[]);
  assert.ok(rows[0].kept.includes('휴면 8개사'));
 });
+
+import {runInNewContext} from 'node:vm';
+const market=['dimensions.js','market.js','chart.js'].map(f=>readFileSync('scripts/'+f,'utf8')).join('\n');
+const payments=JSON.parse(readFileSync('data/payments.json','utf8'));
+function checkMarket(body){
+ const central=structuredClone({...data,payments});
+ runInNewContext(market+'\nrebuild();\n'+body,{assert,central,TextEncoder,TextDecoder,document:{getElementById:()=>({})}});
+}
+test('ECOS 주기별 45개 항목, 지급수단과 전자지급의 단위 환산',()=>checkMarket(`
+ for(const f of ['A','Q','M']){
+   assert.equal(keys(central.payments[f]).length,45);
+   for(const org of keys(orgNames))for(const [m,n] of [['count',6],['sum',6],['issued',3]]){
+     for(let i=0;i<n;i++)assert.equal(db[f+'_'+org+'_'+m+i].f,f);
+   }
+ }
+ assert.equal(db.B_E3000_count.data[2025],central.payments.B['602Y002_E3000_EACH'].data[2025]/1e5);
+ assert.equal(db.P_633Y006_sum.data['2025Q1'],central.payments.P['633Y006_M'].data['2025Q1']/1e6);
+ assert.equal(db.P_633Y006_count.data['2025Q1'],central.payments.P['633Y006_E'].data['2025Q1']/1e8);
+ assert.equal(db.A_00_average0.data[2025],round(db.A_00_sum0.data[2025]*1e4/db.A_00_count0.data[2025]));
+`));
+test('같은 분류에서만 비교하고 합계·상반기·다른 출처·중복 비중 제외',()=>checkMarket(`
+ topic=1;kind='sum';groupName='신용카드 · 개인 / 법인';
+ ids=['A_00_sum1','A_00_sum2'];
+ assert(validPair(...ids));
+ for(const id of ['half','A_00_sum0','pc','A_00_count2','A_10_sum2'])assert(!validPair(ids[0],id));
+ assert(!availableModes().includes('prev'));
+ db.A_00_sum0.data[2025]=200;db.A_00_sum1.data[2025]=80;db.A_00_sum2.data[2025]=119.99;
+ assert.equal(compute(ids.map(k=>db[k]),'2025','share')[0],40);
+ kind='mix';groupName='이용금액 · 개인 / 법인';ids=['A_00_sumshare1','A_00_sumshare2'];
+ active=ids.map(k=>db[k]);mode='diff';createRows();
+ assert.equal(unit,'%p');
+ assert(!availableModes().some(m=>['share','ratio','yoy'].includes(m)));
+ db[ids[0]].data={1990:0};assert(!validPair(...ids));
+`));
+test('모든 비교 조합에서 같은 단위와 공통 관측 기간을 확인',()=>checkMarket(`
+ for(const section of sections)for(const g of Object.values(section).flat()){
+   for(const peers of g.peers)for(const a of peers)for(const b of peers)if(a!==b){
+     assert(validPair(a,b,g),a+' vs '+b);
+     assert.equal(db[a].group,db[b].group);
+     if(db[a].group!=='P')assert.equal(db[a].code,db[b].code);
+     if(g.split)assert(!peers.includes(g.rows[0][0]));
+   }
+ }
+`));
